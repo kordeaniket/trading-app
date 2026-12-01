@@ -733,18 +733,27 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
 
     // ========== CONFIRMED BOX & TRENDLINE BREAKOUT DETECTION ==========
     const tl = detectTrendlineBreakout(quotes, boxLookback);
+    const prev2Candle = quotes[quotes.length - 3] || prevCandle;
 
-    // Fresh Confirmed Breakout: current candle closes decisively above box resistance, previous candle was inside/at resistance
+    // Fresh Confirmed Breakout (exact break candle OR immediate 1-candle follow-through)
+    const isFreshBullBreak =
+        prevCandle.close <= boxResistance * 1.003 ||
+        (prevCandle.close > boxResistance && prev2Candle.close <= boxResistance * 1.003 && last.close > prevCandle.close);
+
     const bullBreakout =
         last.close >= boxResistance * config.breakoutThreshold &&
-        prevCandle.close <= boxResistance * 1.003 &&
+        isFreshBullBreak &&
         isBullCandle &&
         (volumeRatio >= config.volumeMultiplier || (lastRSI >= 52 && lastRSI <= 80 && momentum.bullish));
 
-    // Fresh Confirmed Breakdown: current candle closes decisively below box support, previous candle was inside/at support
+    // Fresh Confirmed Breakdown (exact break candle OR immediate 1-candle follow-through)
+    const isFreshBearBreak =
+        prevCandle.close >= boxSupport * 0.997 ||
+        (prevCandle.close < boxSupport && prev2Candle.close >= boxSupport * 0.997 && last.close < prevCandle.close);
+
     const bearBreakout =
         last.close <= boxSupport * (2 - config.breakoutThreshold) &&
-        prevCandle.close >= boxSupport * 0.997 &&
+        isFreshBearBreak &&
         isBearCandle &&
         (volumeRatio >= config.volumeMultiplier || (lastRSI <= 48 && lastRSI >= 20 && momentum.bearish));
 
@@ -923,10 +932,11 @@ function detectMultipleBoxPeriods(quotes, config, timeframe) {
             if (insidePercent < config.minInside) return;
 
             const volAnalysis = analyzeVolume(slice);
-            if (!volAnalysis.contracting) return;
-
             const widthPct = ((box.resistance - box.support) / box.support) * 100;
-            const quality = calculateBoxQualityScore(touches, widthPct, insidePercent, config);
+            let quality = calculateBoxQualityScore(touches, widthPct, insidePercent, config);
+            if (volAnalysis.contracting) {
+                quality = Math.min(10, quality + 1);
+            }
 
             candidates.push({
                 ...box,
@@ -1200,11 +1210,10 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
         currentPrice + boxWidth * 1.5 :
         currentPrice - boxWidth * 1.5;
 
-    // Dynamic stop loss
-    const stopDistance = atr * (timeframe.includes('m') ? 0.8 : 0.6);
+    // Tight institutional stop loss placed just inside the broken box boundary
     const stopLoss = isBullish ?
-        Math.min(resistance - boxWidth * 0.2, currentPrice - stopDistance) :
-        Math.max(support + boxWidth * 0.2, currentPrice + stopDistance);
+        Math.max(resistance - boxWidth * 0.35, last.low - atr * 0.2) :
+        Math.min(support + boxWidth * 0.35, last.high + atr * 0.2);
 
     const formattedType = signalType === 'BREAKOUT' ? `BOX_BREAKOUT_BULLISH` :
         signalType === 'BREAKDOWN' ? `BOX_BREAKDOWN_BEARISH` :
@@ -1397,12 +1406,14 @@ function detectTouches(slice, support, resistance, touchZone) {
 }
 
 function calculateInsidePercent(slice, support, resistance, timeframe) {
-    const buffer = timeframe.includes('m') ? 0.01 : 0.015; // 1% for intraday, 1.5% for others
+    const buffer = timeframe.includes('m') ? 0.008 : 0.012;
 
-    const inside = slice.filter(q =>
-        q.high <= resistance * (1 + buffer) &&
-        q.low >= support * (1 - buffer)
-    ).length;
+    const inside = slice.filter(q => {
+        const bodyHigh = Math.max(q.open, q.close);
+        const bodyLow = Math.min(q.open, q.close);
+        return bodyHigh <= resistance * (1 + buffer) &&
+            bodyLow >= support * (1 - buffer);
+    }).length;
 
     return inside / slice.length;
 }
