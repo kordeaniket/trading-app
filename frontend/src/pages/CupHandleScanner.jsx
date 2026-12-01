@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Target, TrendingUp, Activity, Filter, BarChart2, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { TrendingUp, Activity, Filter, RefreshCw } from 'lucide-react';
 
 const CupHandleScanner = () => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [timeframe, setTimeframe] = useState('1d'); // 1d, 1wk, 1mo
+    const [timeframe, setTimeframe] = useState('1d');
 
     const fetchCupHandles = async (selectedTF) => {
         setLoading(true);
@@ -28,123 +28,116 @@ const CupHandleScanner = () => {
     }, [timeframe]);
 
     return (
-        <div className="p-4 md:p-8 bg-[#fcfcfd] min-h-screen font-sans">
-            <div className="max-w-7xl mx-auto space-y-8">
-                {/* Header Section */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-white p-8 rounded-[2.5rem] shadow-sm border border-gray-100">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="bg-fuchsia-50 text-fuchsia-600 p-2 rounded-xl">
-                                <Activity className="w-6 h-6" />
-                            </div>
-                            <h1 className="text-3xl font-black text-gray-900 tracking-tighter">Cup & Handle Breakout</h1>
-                        </div>
-                        <p className="text-gray-400 font-semibold flex items-center gap-2 text-sm">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" /> PRO Scanner: Detects classic accumulation bases & high-probability breakouts
-                        </p>
+        <div className="p-3 md:p-4 max-w-[1440px] mx-auto font-sans text-gray-900">
+            <header className="terminal-header">
+                <div className="flex items-center gap-3">
+                    <div className="bg-fuchsia-600 p-2 rounded-lg shrink-0">
+                        <Activity className="w-5 h-5 text-white" />
                     </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base md:text-lg font-bold text-gray-900 tracking-tight">Cup & Handle Breakout</h1>
+                            <span className="bg-fuchsia-50 text-fuchsia-700 text-[10px] font-semibold px-2 py-0.5 rounded border border-fuchsia-200 tabular-nums">
+                                {data.length} Setups
+                            </span>
+                        </div>
+                        <p className="text-gray-500 text-[11px]">Accumulation bases & high-probability breakouts</p>
+                    </div>
+                </div>
 
-                    <div className="flex bg-gray-50 p-1.5 rounded-2xl w-full md:w-auto overflow-x-auto custom-scrollbar">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                         {[
                             { id: '1d', label: '1D Swing' },
                             { id: '1wk', label: '1W Positional' },
-                            { id: '1mo', label: '1M Multibagger' }
+                            { id: '1mo', label: '1M Long' }
                         ].map((tf) => (
                             <button
                                 key={tf.id}
                                 onClick={() => setTimeframe(tf.id)}
-                                className={`px-6 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap outline-none ${timeframe === tf.id
-                                        ? 'bg-white text-fuchsia-600 shadow-sm'
-                                        : 'text-gray-400 hover:text-gray-900'
-                                    }`}
+                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors whitespace-nowrap ${timeframe === tf.id
+                                    ? 'bg-white text-fuchsia-700 shadow-sm'
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
                             >
                                 {tf.label}
                             </button>
                         ))}
                     </div>
-                </div>
-
-                {/* Status Bar */}
-                <div className="bg-white rounded-3xl p-4 px-6 border border-gray-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <p className="text-sm font-bold text-gray-400">
-                        Found <span className="text-gray-900 mx-1">{data.length}</span> verified setups on {timeframe.toUpperCase()} timeframe
-                    </p>
                     <button
                         onClick={() => fetchCupHandles(timeframe)}
                         disabled={loading}
-                        className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-indigo-500 hover:text-indigo-600 transition-colors disabled:opacity-50"
+                        className="flex items-center gap-1.5 bg-gray-900 hover:bg-black text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
                     >
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Scan Market
+                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        {loading ? 'Scanning...' : 'Scan'}
                     </button>
                 </div>
+            </header>
 
-                {/* Results Grid */}
-                {loading ? (
-                    <div className="flex flex-col justify-center items-center py-32 bg-white rounded-[2.5rem] border border-gray-100 shadow-sm">
-                        <Activity className="w-10 h-10 text-fuchsia-500 animate-spin mb-4" />
-                        <span className="font-black text-gray-900 uppercase tracking-widest">Scanning {timeframe}...</span>
-                        <p className="text-xs text-gray-400 font-bold mt-2">Checking massive historical arrays...</p>
-                    </div>
-                ) : data.length === 0 ? (
-                    <div className="flex flex-col justify-center items-center py-32 bg-white rounded-[2.5rem] border border-gray-100 shadow-sm">
-                        <Filter className="w-10 h-10 text-gray-300 mb-4" />
-                        <span className="font-black text-gray-900 uppercase tracking-widest">No Breakouts Detected</span>
-                        <p className="text-xs text-gray-400 font-bold mt-2">The strict institutional criteria filtered out invalid patterns.</p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {data.map((stock, idx) => (
-                            <div key={idx} className="bg-white rounded-[2rem] p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-fuchsia-100 transition-all group">
-                                <div className="flex justify-between items-start mb-6">
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <h3 className="text-2xl font-black text-gray-900 tracking-tighter">{stock.symbol}</h3>
-                                            <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-100">
-                                                Active
-                                            </span>
-                                        </div>
-                                        <p className="text-xs font-bold text-gray-400">{stock.date}</p>
+            {loading ? (
+                <div className="flex flex-col justify-center items-center py-16 bg-white rounded-xl border border-gray-200/80">
+                    <Activity className="w-7 h-7 text-fuchsia-600 animate-spin mb-2" />
+                    <span className="text-sm font-bold text-gray-900">Scanning {timeframe.toUpperCase()}...</span>
+                    <p className="text-xs text-gray-500 mt-0.5">Checking historical accumulation bases</p>
+                </div>
+            ) : data.length === 0 ? (
+                <div className="flex flex-col justify-center items-center py-16 bg-white rounded-xl border border-dashed border-gray-300">
+                    <Filter className="w-7 h-7 text-gray-300 mb-2" />
+                    <span className="text-sm font-bold text-gray-900">No Breakouts Detected</span>
+                    <p className="text-xs text-gray-500 mt-0.5">No valid Cup & Handle setups found on {timeframe.toUpperCase()}.</p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {data.map((stock, idx) => (
+                        <div key={idx} className="terminal-card p-3.5 flex flex-col gap-3">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <div className="flex items-center gap-1.5">
+                                        <h3 className="text-base font-bold text-gray-900 tracking-tight">{stock.symbol}</h3>
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            Active
+                                        </span>
                                     </div>
-                                    <div className="text-right">
-                                        <p className="text-lg font-black text-gray-900">Rs.{stock.price}</p>
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500 mt-1 flex items-center justify-end gap-1">
-                                            <TrendingUp className="w-3 h-3" /> Breakout
-                                        </p>
-                                    </div>
+                                    <p className="text-[10px] font-medium text-gray-400">{stock.date}</p>
                                 </div>
-
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Resistance</p>
-                                            <p className="text-sm font-bold text-gray-900">Rs.{stock.resistance}</p>
-                                        </div>
-                                        <div className="bg-fuchsia-50 p-3 rounded-2xl border border-fuchsia-100">
-                                            <p className="text-[10px] font-black text-fuchsia-400 uppercase tracking-widest mb-1">Vol Multiplier</p>
-                                            <p className="text-sm font-bold text-fuchsia-600">{stock.volumeMultiplier}x Spike</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col gap-2 pt-2 border-t border-gray-50">
-                                        <div className="flex justify-between items-center text-sm">
-                                            <span className="text-gray-500 font-semibold">Cup Depth</span>
-                                            <span className="font-bold text-gray-900">{stock.cupDepthPct}%</span>
-                                        </div>
-                                        <div className="flex justify-between items-center text-sm">
-                                            <span className="text-gray-500 font-semibold">Handle Pullback</span>
-                                            <span className="font-bold text-gray-900">{stock.handleRetracement}%</span>
-                                        </div>
-                                        <div className="flex justify-between items-center text-sm">
-                                            <span className="text-gray-500 font-semibold">Breakout RSI</span>
-                                            <span className="font-bold text-gray-900">{stock.rsi}</span>
-                                        </div>
-                                    </div>
+                                <div className="text-right tabular-nums">
+                                    <p className="text-base font-bold text-gray-900">₹{stock.price}</p>
+                                    <p className="text-[10px] font-semibold text-emerald-600 flex items-center justify-end gap-0.5">
+                                        <TrendingUp className="w-3 h-3" /> Breakout
+                                    </p>
                                 </div>
                             </div>
-                        ))}
-                    </div>
-                )}
-            </div>
+
+                            <div className="grid grid-cols-2 gap-2 tabular-nums">
+                                <div className="bg-gray-50 p-2 rounded-lg border border-gray-100">
+                                    <p className="text-[10px] font-medium text-gray-400 uppercase">Resistance</p>
+                                    <p className="text-xs font-bold text-gray-900">₹{stock.resistance}</p>
+                                </div>
+                                <div className="bg-fuchsia-50 p-2 rounded-lg border border-fuchsia-100">
+                                    <p className="text-[10px] font-medium text-fuchsia-600 uppercase">Vol Spike</p>
+                                    <p className="text-xs font-bold text-fuchsia-700">{stock.volumeMultiplier}x</p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-1 pt-2 border-t border-gray-100 text-xs tabular-nums">
+                                <div className="flex justify-between items-center">
+                                    <span className="text-gray-500">Cup Depth</span>
+                                    <span className="font-semibold text-gray-900">{stock.cupDepthPct}%</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-gray-500">Handle Pullback</span>
+                                    <span className="font-semibold text-gray-900">{stock.handleRetracement}%</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-gray-500">Breakout RSI</span>
+                                    <span className="font-semibold text-gray-900">{stock.rsi}</span>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
         </div>
     );
 };

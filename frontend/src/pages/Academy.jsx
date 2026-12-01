@@ -6,23 +6,21 @@ const Academy = () => {
     const [selectedConcept, setSelectedConcept] = useState(null);
 
     return (
-        <div className="p-4 md:p-8 bg-[#fcfcfd] min-h-screen font-sans">
-            <div className="max-w-7xl mx-auto space-y-8">
+        <div className="p-3 md:p-4 max-w-[1440px] mx-auto font-sans text-gray-900">
+            <div className="space-y-3">
                 {/* Header Section */}
-                <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="bg-cyan-50 text-cyan-600 p-2 rounded-xl border border-cyan-100">
-                                <BookOpen className="w-6 h-6" />
-                            </div>
-                            <h1 className="text-3xl font-black text-gray-900 tracking-tighter">Trading Academy</h1>
+                <header className="terminal-header mb-0">
+                    <div className="flex items-center gap-3">
+                        <div className="bg-cyan-600 p-2 rounded-lg shrink-0">
+                            <BookOpen className="w-5 h-5 text-white" />
                         </div>
-                        <p className="text-gray-400 font-semibold flex items-center gap-2 text-sm">
-                            <Target className="w-4 h-4 text-emerald-500" /> Master Market Structure, Candlesticks, and Geometrics
-                        </p>
+                        <div>
+                            <h1 className="text-base md:text-lg font-bold text-gray-900 tracking-tight">Trading Academy</h1>
+                            <p className="text-gray-500 text-[11px]">Market structure, candlesticks & geometric patterns</p>
+                        </div>
                     </div>
 
-                    <div className="flex bg-gray-50 p-1.5 rounded-2xl w-full md:w-auto overflow-x-auto custom-scrollbar">
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 overflow-x-auto">
                         {[
                             { id: 'theory', label: 'Market Theory', icon: FileText },
                             { id: 'candlesticks', label: 'Candlesticks', icon: BarChart },
@@ -31,62 +29,59 @@ const Academy = () => {
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`px-6 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap outline-none flex items-center gap-2 ${activeTab === tab.id
-                                    ? 'bg-white text-cyan-600 shadow-sm'
-                                    : 'text-gray-400 hover:text-gray-900'
+                                className={`px-3 py-1 rounded-md font-semibold text-xs transition-colors whitespace-nowrap flex items-center gap-1.5 ${activeTab === tab.id
+                                    ? 'bg-white text-cyan-700 shadow-sm'
+                                    : 'text-gray-500 hover:text-gray-900'
                                     }`}
                             >
-                                <tab.icon className="w-4 h-4" /> {tab.label}
+                                <tab.icon className="w-3.5 h-3.5" /> {tab.label}
                             </button>
                         ))}
                     </div>
-                </div>
+                </header>
 
                 {/* Theory Tab */}
                 {activeTab === 'theory' && (
-                    <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
-                        <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
-                            {selectedConcept ? (
-                                <TheoryDetail
-                                    concept={selectedConcept}
-                                    onBack={() => setSelectedConcept(null)}
-                                />
-                            ) : (
-                                <>
-                                    <h2 className="text-2xl font-black text-gray-900 tracking-tighter mb-6">Market Structure Basics</h2>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        {theoryConcepts.map((concept, idx) => (
-                                            <ConceptCard
-                                                key={idx}
-                                                title={concept.title}
-                                                desc={concept.shortDesc}
-                                                icon={concept.icon}
-                                                bg={concept.bg}
-                                                onClick={() => setSelectedConcept(concept)}
-                                            />
-                                        ))}
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                    <div className="terminal-card p-4">
+                        {selectedConcept ? (
+                            <TheoryDetail
+                                concept={selectedConcept}
+                                onBack={() => setSelectedConcept(null)}
+                            />
+                        ) : (
+                            <>
+                                <h2 className="text-sm font-bold text-gray-900 mb-3">Market Structure Basics</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {theoryConcepts.map((concept, idx) => (
+                                        <ConceptCard
+                                            key={idx}
+                                            title={concept.title}
+                                            desc={concept.shortDesc}
+                                            icon={concept.icon}
+                                            bg={concept.bg}
+                                            onClick={() => setSelectedConcept(concept)}
+                                        />
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
                 )}
 
                 {/* Candlesticks Tab */}
                 {activeTab === 'candlesticks' && (
-                    <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
-                        {/* Anatomy Intro */}
-                        <div className="bg-slate-900 p-8 rounded-[2rem] text-white flex flex-col md:flex-row items-center gap-8 shadow-xl">
+                    <div className="space-y-3">
+                        <div className="bg-slate-900 p-4 rounded-xl text-white flex flex-col md:flex-row items-center gap-4">
                             <div className="flex-1">
-                                <h3 className="text-2xl font-black text-white tracking-tighter mb-4">Anatomy of a Candle</h3>
-                                <p className="text-gray-400 font-medium leading-relaxed">
-                                    A Japanese candlestick tells a story of the war between institutional buyers and sellers during a specific time period. The "Body" shows where value was established (Open to Close). The "Wicks" (or tails) show price rejection and liquidity hunting.
+                                <h3 className="text-sm font-bold text-white mb-1.5">Anatomy of a Candle</h3>
+                                <p className="text-gray-300 text-xs leading-relaxed">
+                                    A candlestick shows the battle between buyers and sellers. The <strong className="text-white">Body</strong> shows Open to Close; <strong className="text-white">Wicks</strong> show price rejection and liquidity sweeps.
                                 </p>
                             </div>
-                            <div className="flex gap-12 justify-center items-center">
+                            <div className="flex gap-8 justify-center items-center shrink-0">
                                 {/* Bullish Candle SVG */}
                                 <div className="text-center">
-                                    <svg width="60" height="140" viewBox="0 0 60 140" className="mx-auto mb-2">
+                                    <svg width="48" height="100" viewBox="0 0 60 140" className="mx-auto mb-1">
                                         <line x1="30" y1="10" x2="30" y2="130" stroke="#10b981" strokeWidth="4" />
                                         <rect x="15" y="40" width="30" height="60" fill="#10b981" rx="4" />
                                         <text x="70" y="15" fill="#9ca3af" fontSize="10" dominantBaseline="middle">High</text>
@@ -94,11 +89,11 @@ const Academy = () => {
                                         <text x="-15" y="100" fill="#9ca3af" fontSize="10" dominantBaseline="middle">Open</text>
                                         <text x="70" y="130" fill="#9ca3af" fontSize="10" dominantBaseline="middle">Low</text>
                                     </svg>
-                                    <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest">Bullish</span>
+                                    <span className="text-[10px] font-semibold text-emerald-400 uppercase">Bullish</span>
                                 </div>
                                 {/* Bearish Candle SVG */}
                                 <div className="text-center">
-                                    <svg width="60" height="140" viewBox="0 0 60 140" className="mx-auto mb-2">
+                                    <svg width="48" height="100" viewBox="0 0 60 140" className="mx-auto mb-1">
                                         <line x1="30" y1="10" x2="30" y2="130" stroke="#f43f5e" strokeWidth="4" />
                                         <rect x="15" y="40" width="30" height="60" fill="#f43f5e" rx="4" />
                                         <text x="70" y="15" fill="#9ca3af" fontSize="10" dominantBaseline="middle">High</text>
@@ -106,13 +101,13 @@ const Academy = () => {
                                         <text x="-15" y="100" fill="#9ca3af" fontSize="10" dominantBaseline="middle">Close</text>
                                         <text x="70" y="130" fill="#9ca3af" fontSize="10" dominantBaseline="middle">Low</text>
                                     </svg>
-                                    <span className="text-xs font-bold text-rose-400 uppercase tracking-widest">Bearish</span>
+                                    <span className="text-[10px] font-semibold text-rose-400 uppercase">Bearish</span>
                                 </div>
                             </div>
                         </div>
 
                         {/* List of Patterns */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                             <CandleCard
                                 name="Bullish Engulfing"
                                 type="Reversal (Bottom)"
@@ -228,8 +223,7 @@ const Academy = () => {
 
                 {/* Patterns Tab */}
                 {activeTab === 'patterns' && (
-                    <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
 
                             <PatternCard
                                 name="Head & Shoulders"
@@ -342,7 +336,6 @@ const Academy = () => {
                             />
 
                         </div>
-                    </div>
                 )}
             </div>
         </div>
@@ -352,54 +345,56 @@ const Academy = () => {
 const ConceptCard = ({ title, desc, icon, bg, onClick }) => (
     <div
         onClick={onClick}
-        className="p-6 rounded-3xl border border-gray-100 bg-gray-50/50 hover:bg-white hover:shadow-md transition-all cursor-pointer group"
+        className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/60 hover:bg-white hover:border-cyan-200 hover:shadow-sm transition-all cursor-pointer group"
     >
-        <div className={`w-12 h-12 flex items-center justify-center rounded-2xl mb-4 group-hover:scale-110 transition-transform ${bg}`}>
-            {icon}
+        <div className="flex items-center gap-2.5 mb-2">
+            <div className={`w-8 h-8 flex items-center justify-center rounded-lg shrink-0 ${bg}`}>
+                {icon}
+            </div>
+            <h3 className="text-sm font-bold text-gray-900 group-hover:text-cyan-700 transition-colors">{title}</h3>
         </div>
-        <h3 className="text-xl font-black text-gray-900 mb-2 group-hover:text-cyan-600 transition-colors">{title}</h3>
-        <p className="text-gray-500 font-medium text-sm leading-relaxed">{desc}</p>
+        <p className="text-gray-500 text-xs leading-relaxed">{desc}</p>
     </div>
 );
 
 const TheoryDetail = ({ concept, onBack }) => (
-    <div className="animate-in slide-in-from-right-4 duration-300">
+    <div>
         <button
             onClick={onBack}
-            className="flex items-center gap-2 text-gray-400 hover:text-gray-900 font-bold text-sm mb-6 transition-colors"
+            className="flex items-center gap-1.5 text-gray-500 hover:text-gray-900 font-semibold text-xs mb-4 transition-colors"
         >
-            <ArrowLeft className="w-4 h-4" /> Back to Grid
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Grid
         </button>
 
-        <div className="flex items-center gap-4 mb-8">
-            <div className={`w-16 h-16 flex items-center justify-center rounded-3xl ${concept.bg}`}>
+        <div className="flex items-center gap-3 mb-4">
+            <div className={`w-10 h-10 flex items-center justify-center rounded-xl shrink-0 ${concept.bg}`}>
                 {concept.icon}
             </div>
             <div>
-                <h2 className="text-3xl font-black text-gray-900 tracking-tighter">{concept.title}</h2>
-                <p className="text-gray-400 font-bold uppercase tracking-widest text-xs mt-1">Deep Dive Framework</p>
+                <h2 className="text-lg font-bold text-gray-900 tracking-tight">{concept.title}</h2>
+                <p className="text-gray-400 font-semibold uppercase tracking-wider text-[10px]">Deep Dive Framework</p>
             </div>
         </div>
 
-        <div className="bg-slate-900 rounded-[2rem] p-8 mb-8 flex justify-center items-center shadow-xl border border-slate-800">
+        <div className="bg-slate-900 rounded-xl p-4 mb-4 flex justify-center items-center border border-slate-800">
             {concept.svg}
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-3">
             {concept.paragraphs.map((p, idx) => (
-                <p key={idx} className="text-gray-600 font-medium leading-loose text-lg">
+                <p key={idx} className="text-gray-700 leading-relaxed text-xs md:text-sm">
                     {p}
                 </p>
             ))}
         </div>
 
         {concept.bulletPoints && (
-            <div className="mt-8 bg-gray-50 p-8 rounded-3xl border border-gray-100">
-                <h4 className="text-gray-900 font-black mb-4">Core Principles:</h4>
-                <ul className="space-y-4">
+            <div className="mt-4 bg-gray-50 p-3.5 rounded-xl border border-gray-200/70">
+                <h4 className="text-gray-900 font-bold text-xs mb-2.5">Core Principles:</h4>
+                <ul className="space-y-2">
                     {concept.bulletPoints.map((bp, idx) => (
-                        <li key={idx} className="flex gap-4 items-start text-gray-600 font-medium">
-                            <span className="bg-white px-2 py-0.5 rounded-lg text-cyan-600 font-black shadow-sm border border-gray-100 text-sm mt-0.5">{idx + 1}</span>
+                        <li key={idx} className="flex gap-2.5 items-start text-gray-600 text-xs">
+                            <span className="bg-white px-1.5 py-0.5 rounded text-cyan-700 font-bold border border-gray-200 text-[10px] shrink-0">{idx + 1}</span>
                             {bp}
                         </li>
                     ))}
@@ -410,32 +405,30 @@ const TheoryDetail = ({ concept, onBack }) => (
 );
 
 const CandleCard = ({ name, type, desc, svg }) => (
-    <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm hover:border-cyan-100 transition-all">
-        <div className="flex justify-between items-start mb-4">
-            <div>
-                <h4 className="text-lg font-black text-gray-900 leading-none">{name}</h4>
-                <p className={`text-[10px] font-black uppercase tracking-widest mt-1 ${type.includes('Bullish') || type.includes('Bottom') ? 'text-emerald-500' : type.includes('Top') ? 'text-rose-500' : 'text-gray-400'}`}>
-                    {type}
-                </p>
-            </div>
+    <div className="terminal-card p-3.5">
+        <div className="mb-2.5">
+            <h4 className="text-sm font-bold text-gray-900 leading-tight">{name}</h4>
+            <p className={`text-[10px] font-semibold uppercase tracking-wider mt-0.5 ${type.includes('Bullish') || type.includes('Bottom') ? 'text-emerald-600' : type.includes('Top') ? 'text-rose-600' : 'text-gray-500'}`}>
+                {type}
+            </p>
         </div>
-        <div className="bg-gray-50 rounded-2xl h-32 flex items-center justify-center mb-4 border border-gray-100 mx-auto">
+        <div className="bg-gray-50 rounded-lg h-24 flex items-center justify-center mb-2.5 border border-gray-100">
             {svg}
         </div>
-        <p className="text-gray-500 text-xs font-medium leading-relaxed">{desc}</p>
+        <p className="text-gray-600 text-xs leading-snug">{desc}</p>
     </div>
 );
 
 const PatternCard = ({ name, type, desc, svg }) => (
-    <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm hover:shadow-md transition-all">
-        <h3 className="text-xl font-black text-gray-900 mb-1">{name}</h3>
-        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6">{type}</p>
+    <div className="terminal-card p-3.5">
+        <h3 className="text-sm font-bold text-gray-900">{name}</h3>
+        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2.5">{type}</p>
 
-        <div className="bg-gray-50 rounded-[1.5rem] p-4 flex items-center justify-center mb-6 border border-gray-100">
+        <div className="bg-gray-50 rounded-lg p-2.5 flex items-center justify-center mb-2.5 border border-gray-100">
             {svg}
         </div>
 
-        <p className="text-gray-600 font-medium text-sm leading-relaxed">{desc}</p>
+        <p className="text-gray-600 text-xs leading-snug">{desc}</p>
     </div>
 );
 

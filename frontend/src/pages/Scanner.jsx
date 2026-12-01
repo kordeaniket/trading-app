@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { RefreshCw, TrendingUp, Activity, BarChart2, Filter, Clock, Shield, Target, AlertCircle } from 'lucide-react';
+import { RefreshCw, Activity, BarChart2, Filter, Clock, Shield, AlertCircle } from 'lucide-react';
 
 export default function Scanner() {
     const [breakouts, setBreakouts] = useState([]);
@@ -50,9 +50,9 @@ export default function Scanner() {
 
     const getBadgeColor = (type) => {
         if (type.includes('BULL') || type.includes('BOTTOM') || type.includes('WHITE') || type.includes('BO') || type.includes('GAP_UP')) {
-            return 'bg-emerald-50 text-emerald-700 border-emerald-100/50';
+            return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         }
-        return 'bg-rose-50 text-rose-700 border-rose-100/50';
+        return 'bg-rose-50 text-rose-700 border-rose-200';
     };
 
     const getTypeName = (type) => {
@@ -61,136 +61,125 @@ export default function Scanner() {
     };
 
     return (
-        <div className="p-4 md:p-8 max-w-7xl mx-auto text-gray-900 font-sans min-h-screen bg-transparent">
-            <header className="mb-6 md:mb-10 flex flex-col xl:flex-row justify-between xl:items-end gap-6 bg-white p-6 md:p-10 rounded-[2rem] md:rounded-[3rem] shadow-sm border border-gray-100 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full -mr-20 -mt-20 opacity-40 blur-3xl transition-all duration-700"></div>
-                <div className="flex items-center gap-4 md:gap-6 relative z-10">
-                    <div className="bg-gradient-to-br from-indigo-600 to-violet-700 p-3 md:p-5 rounded-2xl md:rounded-3xl shadow-xl shadow-indigo-100/50">
-                        <Shield className="text-white w-8 h-8 md:w-10 md:h-10" />
+        <div className="p-3 md:p-4 max-w-[1440px] mx-auto text-gray-900 font-sans">
+            <header className="terminal-header">
+                <div className="flex items-center gap-3">
+                    <div className="bg-indigo-600 p-2 rounded-lg shrink-0">
+                        <Shield className="text-white w-5 h-5" />
                     </div>
                     <div>
-                        <h1 className="text-2xl md:text-4xl font-black text-gray-900 tracking-tight flex flex-wrap items-center gap-2 md:gap-4">
-                            PAPA Scanner
-                            <span className="bg-amber-100 text-amber-700 text-[9px] md:text-[10px] font-black px-2 md:px-3 py-0.5 md:py-1 rounded-full uppercase tracking-widest border border-amber-200">AI Engine</span>
-                        </h1>
-                        <p className="text-gray-500 text-xs md:text-sm font-medium mt-1">Geometric Pattern Recognition</p>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base md:text-lg font-bold text-gray-900 tracking-tight">PAPA Scanner</h1>
+                            <span className="bg-amber-50 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded border border-amber-200">AI Engine</span>
+                        </div>
+                        <p className="text-gray-500 text-[11px]">Geometric price action pattern recognition</p>
                     </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 md:gap-4 relative z-10">
-                    <div className="flex bg-gray-100/80 p-1.5 rounded-2xl border border-gray-200 backdrop-blur-sm flex-1 sm:flex-none">
-                        <div className="flex items-center px-2 md:px-4 py-2 border-r border-gray-300 flex-1 sm:flex-none">
-                            <Clock className="w-3 md:w-4 h-3 md:h-4 text-gray-500 mr-2" />
-                            <select
-                                value={timeframe}
-                                onChange={(e) => setTimeframe(e.target.value)}
-                                className="bg-transparent font-black text-xs md:text-sm text-gray-800 outline-none cursor-pointer w-full"
-                            >
-                                <option value="1h">1H</option>
-                                <option value="1d">1D</option>
-                                <option value="1wk">1W</option>
-                                <option value="1mo">1M</option>
-                            </select>
-                        </div>
-                        <div className="flex items-center px-2 md:px-4 py-2 flex-1 sm:flex-none">
-                            <Filter className="w-3 md:w-4 h-3 md:h-4 text-gray-500 mr-2" />
-                            <select
-                                value={category}
-                                onChange={(e) => setCategory(e.target.value)}
-                                className="bg-transparent font-black text-xs md:text-sm text-gray-800 outline-none cursor-pointer"
-                            >
-                                {PAPA_CATEGORIES.map(cat => (
-                                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                                ))}
-                            </select>
-                        </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
+                        <Clock className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
+                        <select
+                            value={timeframe}
+                            onChange={(e) => setTimeframe(e.target.value)}
+                            className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
+                        >
+                            <option value="1h">1H</option>
+                            <option value="1d">1D</option>
+                            <option value="1wk">1W</option>
+                            <option value="1mo">1M</option>
+                        </select>
+                    </div>
+
+                    <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
+                        <Filter className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
+                        <select
+                            value={category}
+                            onChange={(e) => setCategory(e.target.value)}
+                            className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
+                        >
+                            {PAPA_CATEGORIES.map(cat => (
+                                <option key={cat.id} value={cat.id}>{cat.name}</option>
+                            ))}
+                        </select>
                     </div>
 
                     <button
                         onClick={fetchBreakouts}
                         disabled={loading}
-                        className="flex items-center justify-center gap-2 bg-gray-900 hover:bg-black text-white px-6 md:px-10 py-3.5 md:py-4 rounded-2xl md:rounded-[1.5rem] transition-all shadow-xl shadow-gray-200 disabled:opacity-50 font-black text-sm md:text-base uppercase tracking-widest"
+                        className="flex items-center gap-1.5 bg-gray-900 hover:bg-black text-white px-3.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 font-semibold text-xs"
                     >
-                        <RefreshCw className={`w-4 md:w-5 h-4 md:h-5 ${loading ? 'animate-spin' : ''}`} />
-                        {loading ? 'Analyzing' : 'Scan market'}
+                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        {loading ? 'Analyzing...' : 'Scan'}
                     </button>
                 </div>
             </header>
 
             {error && (
-                <div className="bg-rose-50 text-rose-600 p-5 rounded-2xl mb-8 border border-rose-100 font-bold flex items-center gap-3">
-                    <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                    <span className="text-sm md:text-base">{error}</span>
+                <div className="bg-rose-50 text-rose-700 px-3.5 py-2.5 rounded-lg mb-3 border border-rose-200 text-xs font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{error}</span>
                 </div>
             )}
 
             {loading ? (
-                <div className="flex flex-col items-center justify-center py-32 md:py-48 text-gray-500 text-center">
-                    <Activity className="w-16 h-16 md:w-24 md:h-24 mb-6 md:mb-10 animate-bounce text-indigo-600" />
-                    <p className="text-2xl md:text-4xl font-black text-gray-900 tracking-tight">Detecting Geometry...</p>
-                    <p className="text-gray-400 font-bold mt-2 uppercase tracking-[0.2em] text-[10px] md:text-xs">Analyzing {timeframe} trends across NIFTY50</p>
+                <div className="flex flex-col items-center justify-center py-16 bg-white rounded-xl border border-gray-200/80 text-center">
+                    <Activity className="w-8 h-8 mb-2 animate-spin text-indigo-600" />
+                    <p className="text-sm font-bold text-gray-900">Detecting Geometry...</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Analyzing {timeframe.toUpperCase()} trends across NIFTY50</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {breakouts.length > 0 ? (
                         breakouts.map((stock, idx) => (
-                            <div key={idx} className="bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-sm border border-gray-100 p-6 md:p-8 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 group relative overflow-hidden flex flex-col h-full">
-                                <div className={`absolute top-0 right-0 w-32 h-32 -mr-16 -mt-16 rounded-full opacity-40 blur-2xl transition-transform duration-700 group-hover:scale-125 ${stock.type.includes('BULL') || stock.type.includes('BO') ? 'bg-emerald-50' : 'bg-rose-50'}`}></div>
-
-                                <div className="flex justify-between items-start mb-6 md:mb-8 relative z-10">
-                                    <div className="max-w-[65%]">
-                                        <div className="flex items-center gap-2">
-                                            <h2 className="text-2xl md:text-3xl font-black text-gray-900 tracking-tighter truncate uppercase">{stock.symbol}</h2>
-                                        </div>
-                                        <div className={`mt-2 text-[9px] md:text-[10px] font-black px-3 py-1 rounded-full border inline-block uppercase tracking-widest ${getBadgeColor(stock.type)}`}>
+                            <div key={idx} className="terminal-card p-3.5 flex flex-col gap-3">
+                                <div className="flex justify-between items-start">
+                                    <div className="min-w-0 pr-2">
+                                        <h2 className="text-base font-bold text-gray-900 tracking-tight truncate uppercase">{stock.symbol}</h2>
+                                        <span className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded border inline-block ${getBadgeColor(stock.type)}`}>
                                             {getTypeName(stock.type)}
-                                        </div>
+                                        </span>
                                     </div>
-                                    <div className="text-right shrink-0">
-                                        <p className="text-2xl md:text-3xl font-black text-gray-900 tracking-tighter">₹{stock.close}</p>
-                                        <p className="text-[9px] md:text-[10px] font-black text-indigo-500 mt-1 uppercase tracking-widest">{stock.date}</p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4 md:space-y-6 flex-grow relative z-10">
-                                    <div className="bg-gray-50/50 p-4 md:p-6 rounded-2xl md:rounded-3xl border border-gray-100 group-hover:border-indigo-100 transition-colors">
-                                        <p className="text-[9px] md:text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                                            <Shield className="w-3.5 h-3.5 text-indigo-500" /> AI Insights
-                                        </p>
-                                        <p className="text-xs md:text-sm font-bold text-gray-700 italic leading-relaxed md:leading-loose">
-                                            "{stock.message}"
-                                        </p>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3 md:gap-4">
-                                        <div className="bg-rose-50/40 p-3 md:p-4 rounded-2xl border border-rose-100/50 flex flex-col items-center text-center">
-                                            <p className="text-[8px] md:text-[9px] font-black text-rose-400 uppercase tracking-widest mb-1 italic">Stop Loss</p>
-                                            <p className="text-sm md:text-base font-black text-rose-700">₹{parseFloat(stock.stop_loss).toFixed(1)}</p>
-                                        </div>
-                                        <div className="bg-emerald-50/40 p-3 md:p-4 rounded-2xl border border-emerald-100/50 flex flex-col items-center text-center">
-                                            <p className="text-[8px] md:text-[9px] font-black text-emerald-400 uppercase tracking-widest mb-1 italic">Target</p>
-                                            <p className="text-sm md:text-base font-black text-emerald-700">₹{parseFloat(stock.target).toFixed(1)}</p>
-                                        </div>
+                                    <div className="text-right shrink-0 tabular-nums">
+                                        <p className="text-base font-bold text-gray-900">₹{stock.close}</p>
+                                        <p className="text-[10px] font-medium text-indigo-600">{stock.date}</p>
                                     </div>
                                 </div>
 
-                                <div className="flex justify-between items-center text-[9px] md:text-[10px] font-black text-gray-400 uppercase tracking-[0.1em] pt-5 md:pt-8 border-t border-gray-50 relative z-10 mt-6 md:mt-8">
-                                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-50">
-                                        <BarChart2 className="w-4 h-4 text-indigo-400" />
-                                        <span>Vol: {(stock.volume / stock.avg_volume).toFixed(1)}x</span>
+                                <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+                                    <p className="text-[10px] font-semibold text-gray-400 uppercase mb-1 flex items-center gap-1">
+                                        <Shield className="w-3 h-3 text-indigo-500" /> AI Insight
+                                    </p>
+                                    <p className="text-xs text-gray-700 leading-snug">"{stock.message}"</p>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 tabular-nums">
+                                    <div className="bg-rose-50/70 px-2.5 py-1.5 rounded-md border border-rose-100 flex justify-between items-center">
+                                        <span className="text-[10px] font-medium text-rose-600 uppercase">SL</span>
+                                        <span className="text-xs font-bold text-rose-800">₹{parseFloat(stock.stop_loss).toFixed(1)}</span>
                                     </div>
-                                    <div className="flex items-center gap-2 bg-indigo-50/50 text-indigo-700 px-3 py-1.5 rounded-full border border-indigo-100/50">
-                                        <Activity className="w-4 h-4" />
-                                        <span>R: ₹{stock.resistance}</span>
+                                    <div className="bg-emerald-50/70 px-2.5 py-1.5 rounded-md border border-emerald-100 flex justify-between items-center">
+                                        <span className="text-[10px] font-medium text-emerald-600 uppercase">Target</span>
+                                        <span className="text-xs font-bold text-emerald-800">₹{parseFloat(stock.target).toFixed(1)}</span>
                                     </div>
+                                </div>
+
+                                <div className="flex justify-between items-center text-[11px] font-medium text-gray-500 pt-2 border-t border-gray-100 tabular-nums mt-auto">
+                                    <span className="flex items-center gap-1">
+                                        <BarChart2 className="w-3.5 h-3.5 text-indigo-500" />
+                                        Vol: <strong className="text-gray-800">{(stock.volume / stock.avg_volume).toFixed(1)}x</strong>
+                                    </span>
+                                    <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100 font-semibold">
+                                        Res: ₹{stock.resistance}
+                                    </span>
                                 </div>
                             </div>
                         ))
                     ) : (
-                        <div className="col-span-full bg-white p-12 md:p-24 rounded-[2rem] md:rounded-[4rem] border border-gray-100 text-center shadow-sm flex flex-col items-center">
-                            <Filter className="w-12 h-12 md:w-20 md:h-20 text-gray-100 mb-6 md:mb-10 animate-pulse" />
-                            <h3 className="text-2xl md:text-4xl font-black text-gray-900 mb-4 tracking-tighter uppercase">No Active {category === 'ALL' ? 'Patterns' : getTypeName(category)}</h3>
-                            <p className="text-gray-500 font-bold max-w-sm mx-auto leading-relaxed text-sm md:text-lg">No clear geometric patterns found for this setup on the {timeframe} timeframe.</p>
+                        <div className="col-span-full bg-white py-16 rounded-xl border border-dashed border-gray-300 text-center flex flex-col items-center">
+                            <Filter className="w-8 h-8 text-gray-300 mb-2" />
+                            <h3 className="text-sm font-bold text-gray-900">No Active {category === 'ALL' ? 'Patterns' : getTypeName(category)}</h3>
+                            <p className="text-xs text-gray-500 mt-0.5">No geometric patterns found on {timeframe.toUpperCase()} timeframe.</p>
                         </div>
                     )}
                 </div>

@@ -12,7 +12,6 @@ export default function Login({ onLogin }) {
         setError('');
         setIsLoading(true);
 
-        // Simulate network delay
         setTimeout(() => {
             if (mobile === '8806689125' && password === 'password') {
                 onLogin();
@@ -24,61 +23,51 @@ export default function Login({ onLogin }) {
     };
 
     return (
-        <div className="min-h-screen bg-[#0a0a0c] flex items-center justify-center p-4 md:p-8 overflow-hidden relative">
-            {/* Animated Background Elements */}
-            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-600/10 rounded-full -mr-64 -mt-64 blur-[120px] animate-pulse"></div>
-            <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-violet-600/10 rounded-full -ml-64 -mb-64 blur-[120px] animate-pulse delay-700"></div>
-
-            <div className="max-w-md w-full relative z-10">
-                {/* Logo Section */}
-                <div className="flex flex-col items-center mb-10 animate-in fade-in slide-in-from-top duration-700">
-                    <div className="bg-gradient-to-br from-indigo-500 to-violet-600 p-4 rounded-[2rem] shadow-2xl shadow-indigo-500/20 mb-6">
-                        <TrendingUp className="text-white w-10 h-10" />
+        <div className="min-h-screen bg-[#0a0a0c] flex items-center justify-center p-4 relative overflow-hidden">
+            <div className="max-w-sm w-full relative z-10">
+                <div className="flex flex-col items-center mb-6">
+                    <div className="bg-indigo-600 p-2.5 rounded-xl shadow-lg shadow-indigo-500/20 mb-3">
+                        <TrendingUp className="text-white w-6 h-6" />
                     </div>
-                    <h1 className="text-4xl font-black text-white tracking-tighter mb-2">BREAKOUT</h1>
-                    <div className="flex items-center gap-2">
-                        <span className="h-[1px] w-8 bg-indigo-500/50"></span>
-                        <p className="text-[10px] font-black text-indigo-400 tracking-[0.3em] uppercase">Pro Trading Terminal</p>
-                        <span className="h-[1px] w-8 bg-indigo-500/50"></span>
-                    </div>
+                    <h1 className="text-2xl font-bold text-white tracking-tight">BREAKOUT</h1>
+                    <p className="text-[11px] font-semibold text-indigo-400 tracking-widest uppercase mt-0.5">Algo Trading Terminal</p>
                 </div>
 
-                {/* Login Card */}
-                <div className="bg-[#121216] border border-white/5 rounded-[2.5rem] p-8 md:p-10 shadow-3xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom duration-1000">
-                    <div className="mb-8 text-center">
-                        <h2 className="text-xl font-bold text-white mb-2">Welcome Back</h2>
-                        <p className="text-sm text-gray-400">Enter your credentials to access the scanner</p>
+                <div className="bg-[#121216] border border-white/10 rounded-2xl p-6 shadow-xl">
+                    <div className="mb-5 text-center">
+                        <h2 className="text-base font-semibold text-white">Sign In</h2>
+                        <p className="text-xs text-gray-400 mt-0.5">Enter your credentials to access scanners</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div className="space-y-1.5 focus-within:translate-x-1 transition-transform">
-                            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">Mobile Number</label>
-                            <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                                    <Smartphone className="h-5 w-5 text-gray-500 group-focus-within:text-indigo-500 transition-colors" />
+                    <form onSubmit={handleSubmit} className="space-y-3.5">
+                        <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Mobile Number</label>
+                            <div className="relative">
+                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <Smartphone className="h-4 w-4 text-gray-500" />
                                 </div>
                                 <input
                                     type="text"
                                     value={mobile}
                                     onChange={(e) => setMobile(e.target.value)}
-                                    className="block w-full pl-14 pr-5 py-4 bg-white/5 border border-white/5 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/50 transition-all font-bold"
+                                    className="block w-full pl-9 pr-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-colors"
                                     placeholder="8806689125"
                                     required
                                 />
                             </div>
                         </div>
 
-                        <div className="space-y-1.5 focus-within:translate-x-1 transition-transform">
-                            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">Secure Password</label>
-                            <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                                    <Lock className="h-5 w-5 text-gray-500 group-focus-within:text-indigo-500 transition-colors" />
+                        <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+                            <div className="relative">
+                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <Lock className="h-4 w-4 text-gray-500" />
                                 </div>
                                 <input
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="block w-full pl-14 pr-5 py-4 bg-white/5 border border-white/5 rounded-2xl text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/50 transition-all font-bold"
+                                    className="block w-full pl-9 pr-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-colors"
                                     placeholder="••••••••"
                                     required
                                 />
@@ -86,7 +75,7 @@ export default function Login({ onLogin }) {
                         </div>
 
                         {error && (
-                            <div className="bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold px-4 py-3 rounded-xl flex items-center gap-3 animate-shake">
+                            <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 shrink-0" />
                                 {error}
                             </div>
@@ -95,42 +84,30 @@ export default function Login({ onLogin }) {
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black py-5 rounded-2xl transition-all shadow-xl shadow-indigo-500/20 active:scale-[0.98] flex items-center justify-center gap-3 group relative overflow-hidden"
+                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm mt-2"
                         >
                             {isLoading ? (
-                                <Loader2 className="w-6 h-6 animate-spin" />
+                                <Loader2 className="w-4 h-4 animate-spin" />
                             ) : (
                                 <>
-                                    <span className="tracking-widest uppercase text-sm">Authorize Access</span>
-                                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                    <span>Authorize Access</span>
+                                    <ArrowRight className="w-4 h-4" />
                                 </>
                             )}
-                            <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
                         </button>
                     </form>
 
-                    <div className="mt-8 flex items-center justify-center gap-8 border-t border-white/5 pt-8 opacity-40">
-                        <div className="flex flex-col items-center gap-1">
-                            <ShieldCheck className="w-5 h-5 text-indigo-400" />
-                            <span className="text-[8px] font-black uppercase text-gray-400">Encrypted</span>
+                    <div className="mt-5 flex items-center justify-center gap-6 border-t border-white/5 pt-4 text-gray-500">
+                        <div className="flex items-center gap-1.5 text-[11px]">
+                            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                            <span>Encrypted</span>
                         </div>
-                        <div className="flex flex-col items-center gap-1">
-                            <Zap className="w-5 h-5 text-amber-400" />
-                            <span className="text-[8px] font-black uppercase text-gray-400">High Speed</span>
+                        <div className="flex items-center gap-1.5 text-[11px]">
+                            <Zap className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Real-Time</span>
                         </div>
                     </div>
                 </div>
-
-                <p className="text-center mt-8 text-gray-600 text-xs font-bold uppercase tracking-widest">
-                    Authorized Personnel Only
-                </p>
-            </div>
-
-            {/* Design Footer for Premium Feel */}
-            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-6 opacity-20">
-                <span className="text-[10px] font-black text-white">SYSTEM v4.2</span>
-                <div className="w-1 h-1 rounded-full bg-white"></div>
-                <span className="text-[10px] font-black text-white px-2 py-0.5 rounded border border-white italic">PRO</span>
             </div>
         </div>
     );
