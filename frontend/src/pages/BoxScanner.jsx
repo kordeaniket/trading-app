@@ -163,13 +163,12 @@ export default function BoxScanner() {
                                     <div className={`px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${bull ? 'bg-emerald-50/70 text-emerald-700 border-emerald-100' : 'bg-rose-50/70 text-rose-700 border-rose-100'}`}>
                                         <span className="flex items-center gap-1.5">
                                             <Target className="w-3 h-3" />
-                                            {setup.type === 'BOX_BREAKOUT_BULLISH'
-                                                ? 'Confirmed Breakout'
-                                                : setup.type === 'BOX_BREAKDOWN_BEARISH'
-                                                    ? 'Confirmed Breakdown'
-                                                    : bull
-                                                        ? 'At Resistance (Coil)'
-                                                        : 'At Support (Coil)'}
+                                            {bull ? 'Confirmed Breakout' : 'Confirmed Breakdown'}
+                                            {setup.breakout_signals?.trendline_confirmed && (
+                                                <span className="bg-white/80 text-indigo-700 px-1.5 py-0.2 rounded border border-indigo-200 text-[9px] font-semibold">
+                                                    +Trendline
+                                                </span>
+                                            )}
                                         </span>
                                         <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${getConfidenceColor(setup.confidence)}`}>
                                             {setup.confidence}% Conf

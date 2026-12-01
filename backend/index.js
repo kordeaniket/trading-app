@@ -731,45 +731,27 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
     const isBullCandle = last.close > last.open && bullCloseStrength >= 0.55;
     const isBearCandle = last.close < last.open && bearCloseStrength >= 0.55;
 
-    // ========== EXACT BOUNDARY & BREAKOUT DETECTION ==========
-    const distanceToRes = (boxResistance - last.close) / boxResistance;
-    const distanceToSup = (last.close - boxSupport) / boxSupport;
+    // ========== CONFIRMED BOX & TRENDLINE BREAKOUT DETECTION ==========
+    const tl = detectTrendlineBreakout(quotes, boxLookback);
 
-    // Fresh Breakout: current candle closes decisively above resistance, previous candle was inside/at resistance
+    // Fresh Confirmed Breakout: current candle closes decisively above box resistance, previous candle was inside/at resistance
     const bullBreakout =
         last.close >= boxResistance * config.breakoutThreshold &&
         prevCandle.close <= boxResistance * 1.003 &&
         isBullCandle &&
-        (volumeRatio >= config.volumeMultiplier || (lastRSI > 55 && lastRSI < 80 && momentum.bullish));
+        (volumeRatio >= config.volumeMultiplier || (lastRSI >= 52 && lastRSI <= 80 && momentum.bullish));
 
-    // Fresh Breakdown: current candle closes decisively below support, previous candle was inside/at support
+    // Fresh Confirmed Breakdown: current candle closes decisively below box support, previous candle was inside/at support
     const bearBreakout =
         last.close <= boxSupport * (2 - config.breakoutThreshold) &&
         prevCandle.close >= boxSupport * 0.997 &&
         isBearCandle &&
-        (volumeRatio >= config.volumeMultiplier || (lastRSI < 45 && lastRSI > 20 && momentum.bearish));
+        (volumeRatio >= config.volumeMultiplier || (lastRSI <= 48 && lastRSI >= 20 && momentum.bearish));
 
-    // Pre-breakout coils right at the boundary
-    const nearBullishBreakout =
-        !bullBreakout &&
-        distanceToRes >= 0 &&
-        distanceToRes <= config.nearBoundary &&
-        last.close > last.open &&
-        lastRSI >= 50 &&
-        last.close >= lastSMAFast;
-
-    const nearBearishBreakout =
-        !bearBreakout &&
-        distanceToSup >= 0 &&
-        distanceToSup <= config.nearBoundary &&
-        last.close < last.open &&
-        lastRSI <= 50 &&
-        last.close <= lastSMAFast;
-
-    if (bullBreakout || nearBullishBreakout) {
-        const confidence = calculateIntradayConfidence({
-            isBreakout: bullBreakout,
-            isNearBreakout: nearBullishBreakout,
+    if (bullBreakout) {
+        let confidence = calculateIntradayConfidence({
+            isBreakout: true,
+            isNearBreakout: false,
             volumeRatio,
             rsi: lastRSI,
             rsiPrev: prevRSI,
@@ -788,11 +770,14 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             type: 'BULLISH'
         });
 
-        const minConf = bullBreakout ? 72 : 76;
-        if (confidence >= minConf) {
+        if (tl.bullishBreakout) {
+            confidence = Math.min(98, confidence + 5);
+        }
+
+        if (confidence >= 72) {
             results.push(createIntradayResult(
                 'BULLISH',
-                bullBreakout ? 'BREAKOUT' : 'NEAR_RESISTANCE',
+                'BREAKOUT',
                 symbol,
                 last,
                 boxSupport,
@@ -810,15 +795,16 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
                 lastSMASlow,
                 lastATR,
                 confidence,
-                timeframe
+                timeframe,
+                tl
             ));
         }
     }
 
-    if (bearBreakout || nearBearishBreakout) {
-        const confidence = calculateIntradayConfidence({
-            isBreakout: bearBreakout,
-            isNearBreakout: nearBearishBreakout,
+    if (bearBreakout) {
+        let confidence = calculateIntradayConfidence({
+            isBreakout: true,
+            isNearBreakout: false,
             volumeRatio,
             rsi: lastRSI,
             rsiPrev: prevRSI,
@@ -837,11 +823,14 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             type: 'BEARISH'
         });
 
-        const minConf = bearBreakout ? 72 : 76;
-        if (confidence >= minConf) {
+        if (tl.bearishBreakdown) {
+            confidence = Math.min(98, confidence + 5);
+        }
+
+        if (confidence >= 72) {
             results.push(createIntradayResult(
                 'BEARISH',
-                bearBreakout ? 'BREAKDOWN' : 'NEAR_SUPPORT',
+                'BREAKDOWN',
                 symbol,
                 last,
                 boxSupport,
@@ -859,13 +848,49 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
                 lastSMASlow,
                 lastATR,
                 confidence,
-                timeframe
+                timeframe,
+                tl
             ));
         }
     }
 
     return results;
 };
+
+function detectTrendlineBreakout(quotes, lookback) {
+    const slice = quotes.slice(-lookback - 1, -1);
+    const last = quotes[quotes.length - 1];
+    const prev = quotes[quotes.length - 2] || last;
+    if (slice.length < 10) return { bullishBreakout: false, bearishBreakdown: false };
+
+    const fitLine = (values) => {
+        const n = values.length;
+        let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+        for (let i = 0; i < n; i++) {
+            sumX += i;
+            sumY += values[i];
+            sumXY += i * values[i];
+            sumXX += i * i;
+        }
+        const denom = n * sumXX - sumX * sumX;
+        if (denom === 0) return { slope: 0, projected: values[n - 1], projectedPrev: values[n - 2] };
+        const slope = (n * sumXY - sumX * sumY) / denom;
+        const intercept = (sumY - slope * sumX) / n;
+        return {
+            slope,
+            projected: intercept + slope * n,
+            projectedPrev: intercept + slope * (n - 1)
+        };
+    };
+
+    const upper = fitLine(slice.map(q => q.high));
+    const lower = fitLine(slice.map(q => q.low));
+
+    const bullishBreakout = last.close > upper.projected * 1.001 && prev.close <= upper.projectedPrev * 1.005;
+    const bearishBreakdown = last.close < lower.projected * 0.999 && prev.close >= lower.projectedPrev * 0.995;
+
+    return { bullishBreakout, bearishBreakdown };
+}
 
 // ========== ENHANCED HELPER FUNCTIONS FOR INTRADAY ==========
 
@@ -1159,7 +1184,7 @@ function calculateIntradayConfidence(params) {
 
 function createIntradayResult(type, signalType, symbol, last, support, resistance,
     boxWidth, boxWidthPercent, lookback, touches, quality, insidePercent,
-    volumeRatio, rsi, momentum, smaFast, smaSlow, atr, confidence, timeframe) {
+    volumeRatio, rsi, momentum, smaFast, smaSlow, atr, confidence, timeframe, trendline = {}) {
 
     const isBullish = type === 'BULLISH';
     const currentPrice = last.close;
@@ -1239,6 +1264,7 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
 
         breakout_signals: {
             volume_spike: volumeRatio > 1.5,
+            trendline_confirmed: isBullish ? Boolean(trendline.bullishBreakout) : Boolean(trendline.bearishBreakdown),
             momentum: momentum.bullish ? 'BULLISH' : momentum.bearish ? 'BEARISH' : 'NEUTRAL',
             momentum_strength: momentum.strength.toFixed(2) + '%',
             rsi_momentum: rsi > 50 ? 'BULLISH' : 'BEARISH',
