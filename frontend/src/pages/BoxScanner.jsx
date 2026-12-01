@@ -88,7 +88,7 @@ export default function BoxScanner() {
 
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
-                        {['5m', '15m', '1h', '1d', '1wk', '1mo'].map((tf) => (
+                        {['5m', '15m', '30m', '1h', '1d', '1wk', '1mo'].map((tf) => (
                             <button
                                 key={tf}
                                 onClick={() => setTimeframe(tf)}
@@ -163,7 +163,13 @@ export default function BoxScanner() {
                                     <div className={`px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${bull ? 'bg-emerald-50/70 text-emerald-700 border-emerald-100' : 'bg-rose-50/70 text-rose-700 border-rose-100'}`}>
                                         <span className="flex items-center gap-1.5">
                                             <Target className="w-3 h-3" />
-                                            {bull ? 'Bullish Breakout' : 'Bearish Breakdown'}
+                                            {setup.type === 'BOX_BREAKOUT_BULLISH'
+                                                ? 'Confirmed Breakout'
+                                                : setup.type === 'BOX_BREAKDOWN_BEARISH'
+                                                    ? 'Confirmed Breakdown'
+                                                    : bull
+                                                        ? 'At Resistance (Coil)'
+                                                        : 'At Support (Coil)'}
                                         </span>
                                         <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${getConfidenceColor(setup.confidence)}`}>
                                             {setup.confidence}% Conf

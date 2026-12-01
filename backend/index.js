@@ -556,63 +556,117 @@ const detectThirdWaveSetup = (quotes) => {
 // Corrected and accurate logic for Indian Stock Market
 
 const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
-    // ========== INTRADAY-OPTIMIZED PARAMETERS ==========
+    // ========== MULTI-TIMEFRAME CALIBRATED PARAMETERS ==========
     const timeframeConfig = {
         '5m': {
-            minCandles: 40,
-            lookback: 20,
-            minTouches: 3,              // PRO Mode: Exactly 3 touches min
-            minInside: 0.65,
-            widthRange: [1, 12],         // PRO Mode: Tight compression
-            touchZone: 0.01,              // PRO Mode: Max 1% diff (Equal Highs/Lows)
-            breakoutThreshold: 1.002,
-            confirmationThreshold: 1.004,
-            volumeMultiplier: 1.3,
-            rsiBullish: [40, 60],            // PRO Mode: RSI 40-60 during consolidation
-            rsiBearish: [40, 60]
+            minCandles: 45,
+            lookback: 24,
+            minTouches: 2,
+            minInside: 0.72,
+            widthRange: [0.5, 4.5],
+            touchZone: 0.006,
+            breakoutThreshold: 1.001,
+            confirmationThreshold: 1.002,
+            volumeMultiplier: 1.35,
+            nearBoundary: 0.006,
+            maxExtension: 1.02,
+            rsiBullish: [50, 76],
+            rsiBearish: [24, 50]
         },
         '15m': {
-            minCandles: 40,
+            minCandles: 45,
             lookback: 25,
-            minTouches: 3,
-            minInside: 0.65,
-            widthRange: [1, 12],
-            touchZone: 0.01,
-            breakoutThreshold: 1.0025,
-            confirmationThreshold: 1.005,
+            minTouches: 2,
+            minInside: 0.74,
+            widthRange: [0.8, 6.0],
+            touchZone: 0.007,
+            breakoutThreshold: 1.0015,
+            confirmationThreshold: 1.003,
             volumeMultiplier: 1.4,
-            rsiBullish: [40, 60],
-            rsiBearish: [40, 60]
+            nearBoundary: 0.008,
+            maxExtension: 1.025,
+            rsiBullish: [50, 76],
+            rsiBearish: [24, 50]
+        },
+        '30m': {
+            minCandles: 40,
+            lookback: 28,
+            minTouches: 2,
+            minInside: 0.75,
+            widthRange: [1.0, 7.5],
+            touchZone: 0.008,
+            breakoutThreshold: 1.002,
+            confirmationThreshold: 1.004,
+            volumeMultiplier: 1.45,
+            nearBoundary: 0.01,
+            maxExtension: 1.03,
+            rsiBullish: [50, 76],
+            rsiBearish: [24, 50]
         },
         '1h': {
-            minCandles: 35,
+            minCandles: 40,
             lookback: 30,
-            minTouches: 3,
-            minInside: 0.70,
-            widthRange: [1, 12],
-            touchZone: 0.01,
-            breakoutThreshold: 1.003,
-            confirmationThreshold: 1.006,
+            minTouches: 2,
+            minInside: 0.75,
+            widthRange: [1.2, 9.0],
+            touchZone: 0.009,
+            breakoutThreshold: 1.0025,
+            confirmationThreshold: 1.005,
             volumeMultiplier: 1.5,
-            rsiBullish: [40, 60],
-            rsiBearish: [40, 60]
+            nearBoundary: 0.012,
+            maxExtension: 1.03,
+            rsiBullish: [50, 76],
+            rsiBearish: [24, 50]
         },
         '1d': {
             minCandles: 50,
-            lookback: 40,
-            minTouches: 3,
-            minInside: 0.75,
-            widthRange: [1, 12],
+            lookback: 35,
+            minTouches: 2,
+            minInside: 0.78,
+            widthRange: [1.5, 12.0],
             touchZone: 0.01,
+            breakoutThreshold: 1.003,
+            confirmationThreshold: 1.006,
+            volumeMultiplier: 1.6,
+            nearBoundary: 0.015,
+            maxExtension: 1.035,
+            rsiBullish: [50, 78],
+            rsiBearish: [22, 50]
+        },
+        '1wk': {
+            minCandles: 45,
+            lookback: 26,
+            minTouches: 2,
+            minInside: 0.78,
+            widthRange: [2.5, 18.0],
+            touchZone: 0.015,
+            breakoutThreshold: 1.004,
+            confirmationThreshold: 1.008,
+            volumeMultiplier: 1.5,
+            nearBoundary: 0.02,
+            maxExtension: 1.05,
+            rsiBullish: [50, 78],
+            rsiBearish: [22, 50]
+        },
+        '1mo': {
+            minCandles: 30,
+            lookback: 18,
+            minTouches: 2,
+            minInside: 0.75,
+            widthRange: [3.5, 25.0],
+            touchZone: 0.02,
             breakoutThreshold: 1.005,
             confirmationThreshold: 1.01,
-            volumeMultiplier: 1.8,
-            rsiBullish: [40, 60],
-            rsiBearish: [40, 60]
+            volumeMultiplier: 1.4,
+            nearBoundary: 0.025,
+            maxExtension: 1.06,
+            rsiBullish: [50, 80],
+            rsiBearish: [20, 50]
         }
     };
 
     const config = timeframeConfig[timeframe] || timeframeConfig['1d'];
+    const isIntraday = ['5m', '15m', '30m', '1h'].includes(timeframe);
 
     // Early exit if not enough data
     if (quotes.length < config.minCandles) return [];
@@ -621,16 +675,16 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
     const last = quotes[quotes.length - 1];
     const prevCandle = quotes[quotes.length - 2] || last;
 
-    // ========== TECHNICAL INDICATORS (Optimized) ==========
-    const rsiArr = calculateRSI(quotes, 9); // Shorter RSI for intraday
-    const atrArr = calculateATR(quotes, 10); // Shorter ATR
+    // ========== TECHNICAL INDICATORS ==========
+    const rsiPeriod = isIntraday ? 9 : 14;
+    const rsiArr = calculateRSI(quotes, rsiPeriod);
+    const atrArr = calculateATR(quotes, isIntraday ? 10 : 14);
     const closePrices = quotes.map(q => q.close);
     const volumes = quotes.map(q => q.volume);
 
-    // Adaptive MAs for intraday
-    const smaFast = calculateSMA(closePrices, timeframe.includes('m') ? 8 : 20);
-    const smaSlow = calculateSMA(closePrices, timeframe.includes('m') ? 15 : 50);
-    const volumeSMA = calculateSMA(volumes, timeframe.includes('m') ? 10 : 20);
+    const smaFast = calculateSMA(closePrices, isIntraday ? 9 : 20);
+    const smaSlow = calculateSMA(closePrices, isIntraday ? 21 : 50);
+    const volumeSMA = calculateSMA(volumes, isIntraday ? 14 : 20);
 
     const lastRSI = rsiArr[rsiArr.length - 1] || 50;
     const prevRSI = rsiArr[rsiArr.length - 2] || 50;
@@ -639,14 +693,8 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
     const lastSMASlow = smaSlow[smaSlow.length - 1] || last.close;
     const avgVol = volumeSMA[volumeSMA.length - 1] || last.volume;
 
-    // PRO RULE: Avoid stocks that already gave breakout more than 3% from box
-    // Check if the current close is absurdly separated from ATR bounds before even finding box
-
     // ========== DYNAMIC BOX DETECTION ==========
-    // Use multiple lookback periods for better detection
     const boxCandidates = detectMultipleBoxPeriods(quotes, config, timeframe);
-
-    // Select the best box
     const selectedBox = selectBestBox(boxCandidates, last.close);
     if (!selectedBox) return [];
 
@@ -655,52 +703,70 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
         resistance: boxResistance,
         lookback: boxLookback,
         touches,
-        insidePercent,
-        quality
+        insidePercent
     } = selectedBox;
 
-    // PRO RULE: Avoid stocks that already gave breakout more than 3% from box
-    if (last.close > boxResistance * 1.03 || last.close < boxSupport * 0.97) {
+    // Avoid extended moves that already ran too far outside the box
+    const minExtension = 2 - config.maxExtension;
+    if (last.close > boxResistance * config.maxExtension || last.close < boxSupport * minExtension) {
         return [];
     }
 
     const boxWidth = boxResistance - boxSupport;
     const boxWidthPercent = (boxWidth / boxSupport) * 100;
+    const qualityScore = calculateBoxQualityScore(touches, boxWidthPercent, insidePercent, config);
 
     // ========== CURRENT POSITION WITHIN BOX ==========
-    const positionInBox = (last.close - boxSupport) / (boxResistance - boxSupport);
-    const nearResistance = positionInBox > 0.75;
-    const nearSupport = positionInBox < 0.25;
-    const inMiddle = positionInBox >= 0.25 && positionInBox <= 0.75;
+    const positionInBox = (last.close - boxSupport) / (boxWidth || 1);
 
-    // ========== VOLUME ANALYSIS ==========
+    // ========== VOLUME & MOMENTUM ANALYSIS ==========
     const volumeSpike = analyzeVolumeSpike(volumes, avgVol, 5);
     const volumeRatio = volumeSpike.currentRatio;
-
-    // ========== MOMENTUM ANALYSIS ==========
     const momentum = analyzeMomentum(quotes.slice(-5));
-    const priceVelocity = calculatePriceVelocity(quotes.slice(-3));
 
-    // ========== EXACT BOUNDARY DETECTION ==========
-    // Accurate prediction for stocks sitting exactly at Support / Resistance lines
+    // Candle quality checks (prevent upper/lower wick fakeouts)
+    const candleRange = (last.high - last.low) || 1e-6;
+    const bullCloseStrength = (last.close - last.low) / candleRange;
+    const bearCloseStrength = (last.high - last.close) / candleRange;
+    const isBullCandle = last.close > last.open && bullCloseStrength >= 0.55;
+    const isBearCandle = last.close < last.open && bearCloseStrength >= 0.55;
+
+    // ========== EXACT BOUNDARY & BREAKOUT DETECTION ==========
     const distanceToRes = (boxResistance - last.close) / boxResistance;
     const distanceToSup = (last.close - boxSupport) / boxSupport;
 
-    // Near boundary means price is within 1.5% of the levels (Intraday) or 2.5% (Daily)
-    const nearBoundaryThreshold = timeframe.includes('m') ? 0.015 : 0.025;
+    // Fresh Breakout: current candle closes decisively above resistance, previous candle was inside/at resistance
+    const bullBreakout =
+        last.close >= boxResistance * config.breakoutThreshold &&
+        prevCandle.close <= boxResistance * 1.003 &&
+        isBullCandle &&
+        (volumeRatio >= config.volumeMultiplier || (lastRSI > 55 && lastRSI < 80 && momentum.bullish));
 
-    const nearBullishBreakout = (distanceToRes >= 0 && distanceToRes <= nearBoundaryThreshold) || positionInBox >= 0.85;
-    const nearBearishBreakout = (distanceToSup >= 0 && distanceToSup <= nearBoundaryThreshold) || positionInBox <= 0.15;
+    // Fresh Breakdown: current candle closes decisively below support, previous candle was inside/at support
+    const bearBreakout =
+        last.close <= boxSupport * (2 - config.breakoutThreshold) &&
+        prevCandle.close >= boxSupport * 0.997 &&
+        isBearCandle &&
+        (volumeRatio >= config.volumeMultiplier || (lastRSI < 45 && lastRSI > 20 && momentum.bearish));
 
-    // ========== ACTUAL BREAKOUT DETECTION ==========
-    const bullBreakout = last.close > boxResistance * config.breakoutThreshold &&
-        last.high > boxResistance * config.confirmationThreshold;
+    // Pre-breakout coils right at the boundary
+    const nearBullishBreakout =
+        !bullBreakout &&
+        distanceToRes >= 0 &&
+        distanceToRes <= config.nearBoundary &&
+        last.close > last.open &&
+        lastRSI >= 50 &&
+        last.close >= lastSMAFast;
 
-    const bearBreakout = last.close < boxSupport * (2 - config.breakoutThreshold) &&
-        last.low < boxSupport * (2 - config.confirmationThreshold);
+    const nearBearishBreakout =
+        !bearBreakout &&
+        distanceToSup >= 0 &&
+        distanceToSup <= config.nearBoundary &&
+        last.close < last.open &&
+        lastRSI <= 50 &&
+        last.close <= lastSMAFast;
 
-    // ========== EARLY SIGNAL DETECTION ==========
-    if (nearBullishBreakout || bullBreakout) {
+    if (bullBreakout || nearBullishBreakout) {
         const confidence = calculateIntradayConfidence({
             isBreakout: bullBreakout,
             isNearBreakout: nearBullishBreakout,
@@ -708,7 +774,7 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             rsi: lastRSI,
             rsiPrev: prevRSI,
             momentum,
-            boxQuality: quality,
+            boxQuality: qualityScore,
             touches: touches.resistance,
             positionInBox,
             smaFast: lastSMAFast,
@@ -722,7 +788,8 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             type: 'BULLISH'
         });
 
-        if (confidence >= 65) { // Lower threshold for intraday
+        const minConf = bullBreakout ? 72 : 76;
+        if (confidence >= minConf) {
             results.push(createIntradayResult(
                 'BULLISH',
                 bullBreakout ? 'BREAKOUT' : 'NEAR_RESISTANCE',
@@ -734,7 +801,7 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
                 boxWidthPercent,
                 boxLookback,
                 touches,
-                quality,
+                qualityScore,
                 insidePercent,
                 volumeRatio,
                 lastRSI,
@@ -748,7 +815,7 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
         }
     }
 
-    if (nearBearishBreakout || bearBreakout) {
+    if (bearBreakout || nearBearishBreakout) {
         const confidence = calculateIntradayConfidence({
             isBreakout: bearBreakout,
             isNearBreakout: nearBearishBreakout,
@@ -756,7 +823,7 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             rsi: lastRSI,
             rsiPrev: prevRSI,
             momentum,
-            boxQuality: quality,
+            boxQuality: qualityScore,
             touches: touches.support,
             positionInBox,
             smaFast: lastSMAFast,
@@ -770,7 +837,8 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             type: 'BEARISH'
         });
 
-        if (confidence >= 65) {
+        const minConf = bearBreakout ? 72 : 76;
+        if (confidence >= minConf) {
             results.push(createIntradayResult(
                 'BEARISH',
                 bearBreakout ? 'BREAKDOWN' : 'NEAR_SUPPORT',
@@ -782,7 +850,7 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
                 boxWidthPercent,
                 boxLookback,
                 touches,
-                quality,
+                qualityScore,
                 insidePercent,
                 volumeRatio,
                 lastRSI,
@@ -804,48 +872,46 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
 function detectMultipleBoxPeriods(quotes, config, timeframe) {
     const candidates = [];
     const periods = [
-        Math.floor(config.lookback * 0.6), // Shorter
-        config.lookback,                    // Medium
-        Math.floor(config.lookback * 1.4)   // Longer
+        Math.max(12, Math.floor(config.lookback * 0.7)),
+        config.lookback,
+        Math.floor(config.lookback * 1.35)
     ];
 
     periods.forEach(lookback => {
-        const startIdx = Math.max(0, quotes.length - lookback - 5);
-        const slice = quotes.slice(startIdx, -1);
+        const startIdx = Math.max(0, quotes.length - lookback - 1);
+        const slice = quotes.slice(startIdx, -1); // Exclude current breakout candle
 
-        if (slice.length < 10) return;
+        if (slice.length < 12) return;
 
-        // Detect box using multiple methods
+        // Detect box using 3 complementary geometric methods
         const box1 = detectBoxByPercentile(slice, config.widthRange[0], config.widthRange[1]);
         const box2 = detectBoxByClustering(slice, config.widthRange[0], config.widthRange[1]);
-        const box3 = detectBoxByHVMode(slice, config.widthRange[0], config.widthRange[1]);
+        const box3 = detectBoxByBodyRange(slice, config.widthRange[0], config.widthRange[1]);
 
         [box1, box2, box3].forEach(box => {
-            if (box && box.support && box.resistance) {
-                const touches = detectTouches(slice, box.support, box.resistance, config.touchZone);
+            if (!box || !box.support || !box.resistance) return;
 
-                // PRO MODE: Minimum touch threshold requirement (Equal Highs & Lows enforced by touchZone)
-                if (touches.resistance < config.minTouches || touches.support < config.minTouches) return;
+            const touches = detectTouches(slice, box.support, box.resistance, config.touchZone);
+            if (touches.resistance < config.minTouches || touches.support < config.minTouches) return;
 
-                const insidePercent = calculateInsidePercent(slice, box.support, box.resistance, timeframe);
+            const insidePercent = calculateInsidePercent(slice, box.support, box.resistance, timeframe);
+            if (insidePercent < config.minInside) return;
 
-                // PRO MODE: Volume should contract during consolidation
-                const volAnalysis = analyzeVolume(slice);
-                if (!volAnalysis.contracting) return;
+            const volAnalysis = analyzeVolume(slice);
+            if (!volAnalysis.contracting) return;
 
-                // Rank by tightest range and lowest volatility
-                const quality = (touches.resistance + touches.support) * insidePercent * 10;
+            const widthPct = ((box.resistance - box.support) / box.support) * 100;
+            const quality = calculateBoxQualityScore(touches, widthPct, insidePercent, config);
 
-                candidates.push({
-                    ...box,
-                    lookback,
-                    touches,
-                    insidePercent,
-                    quality,
-                    volRatio: volAnalysis.ratio,
-                    slice
-                });
-            }
+            candidates.push({
+                ...box,
+                lookback: slice.length,
+                touches,
+                insidePercent,
+                quality,
+                boxWidthPercent: widthPct,
+                volRatio: volAnalysis.ratio
+            });
         });
     });
 
@@ -855,29 +921,25 @@ function detectMultipleBoxPeriods(quotes, config, timeframe) {
 function selectBestBox(candidates, currentPrice) {
     if (candidates.length === 0) return null;
 
-    // Score each candidate (PRO MODE: rank by tightest range & lowest volatility)
     const scored = candidates.map(c => {
-        let score = c.quality;
+        let score = c.quality * 5;
 
-        // Prefer boxes where current price is within range
-        if (currentPrice >= c.support && currentPrice <= c.resistance) {
-            score *= 1.5;
+        // Prefer boxes where price is inside or right at the edge
+        if (currentPrice >= c.support * 0.985 && currentPrice <= c.resistance * 1.015) {
+            score += 20;
         }
 
-        // Prefer boxes with more touches (Proof of equal highs/lows)
-        score += (c.touches.resistance + c.touches.support) * 2;
+        // Reward distinct S/R touches & high inside-box containment
+        score += (c.touches.resistance + c.touches.support) * 3;
+        score += c.insidePercent * 15;
 
-        // Prefer more recent boxes
-        score += (c.lookback / 10);
-
-        // PRO MODE: Heavily reward tight ranges (punish wider ones)
+        // Reward tight ranges
         const width = c.boxWidthPercent || (((c.resistance - c.support) / c.support) * 100);
-        score += (12 - width) * 2; // Rewards tighter boxes more
+        score += Math.max(0, 15 - width);
 
         return { ...c, score };
     });
 
-    // Sort by score and return best
     scored.sort((a, b) => b.score - a.score);
     return scored[0];
 }
@@ -889,8 +951,9 @@ function detectBoxByPercentile(slice, minWidth, maxWidth) {
     const sortedHighs = [...highs].sort((a, b) => a - b);
     const sortedLows = [...lows].sort((a, b) => a - b);
 
-    const resistance = sortedHighs[Math.floor(sortedHighs.length * 0.85)];
-    const support = sortedLows[Math.floor(sortedLows.length * 0.15)];
+    // Use 95th/5th percentile to ignore single outlier wicks without shrinking the real box
+    const resistance = sortedHighs[Math.floor((sortedHighs.length - 1) * 0.95)];
+    const support = sortedLows[Math.floor((sortedLows.length - 1) * 0.05)];
 
     if (!resistance || !support || resistance <= support) return null;
 
@@ -901,16 +964,13 @@ function detectBoxByPercentile(slice, minWidth, maxWidth) {
 }
 
 function detectBoxByClustering(slice, minWidth, maxWidth) {
-    // Find price clusters for support and resistance
     const highs = slice.map(q => q.high);
     const lows = slice.map(q => q.low);
     const closes = slice.map(q => q.close);
 
     const allPrices = [...highs, ...lows, ...closes].sort((a, b) => a - b);
-
-    // Find clusters
     const clusters = [];
-    const tolerance = 0.015; // 1.5% tolerance
+    const tolerance = 0.01;
 
     allPrices.forEach(price => {
         let found = false;
@@ -927,56 +987,32 @@ function detectBoxByClustering(slice, minWidth, maxWidth) {
         }
     });
 
-    // Sort clusters by count
-    clusters.sort((a, b) => b.count - a.count);
-
-    // Find potential support (lower cluster) and resistance (upper cluster)
     if (clusters.length < 2) return null;
 
-    const avgPrice = clusters.reduce((sum, c) => sum + c.price, 0) / clusters.length;
-    const lowerClusters = clusters.filter(c => c.price < avgPrice);
-    const upperClusters = clusters.filter(c => c.price > avgPrice);
+    const midPrice = (Math.max(...highs) + Math.min(...lows)) / 2;
+    const lowerClusters = clusters.filter(c => c.price < midPrice).sort((a, b) => b.count - a.count);
+    const upperClusters = clusters.filter(c => c.price > midPrice).sort((a, b) => b.count - a.count);
 
     if (lowerClusters.length === 0 || upperClusters.length === 0) return null;
-
-    lowerClusters.sort((a, b) => b.price - a.price);
-    upperClusters.sort((a, b) => a.price - b.price);
 
     const support = lowerClusters[0].price;
     const resistance = upperClusters[0].price;
 
+    if (resistance <= support) return null;
     const width = ((resistance - support) / support) * 100;
     if (width < minWidth || width > maxWidth) return null;
 
     return { support, resistance };
 }
 
-function detectBoxByHVMode(slice, minWidth, maxWidth) {
-    // Use high-volume nodes as potential S/R
-    const volumeByPrice = new Map();
+function detectBoxByBodyRange(slice, minWidth, maxWidth) {
+    const bodyHighs = slice.map(q => Math.max(q.open, q.close));
+    const bodyLows = slice.map(q => Math.min(q.open, q.close));
 
-    slice.forEach(candle => {
-        const priceKey = Math.round(candle.close * 100) / 100;
-        const current = volumeByPrice.get(priceKey) || 0;
-        volumeByPrice.set(priceKey, current + candle.volume);
-    });
+    const resistance = Math.max(...bodyHighs);
+    const support = Math.min(...bodyLows);
 
-    // Sort by volume
-    const sorted = Array.from(volumeByPrice.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(entry => entry[0]);
-
-    if (sorted.length < 2) return null;
-
-    // Find support (lower price with high volume)
-    const medianIndex = Math.floor(sorted.length / 2);
-    const lowerPrices = sorted.slice(0, medianIndex);
-    const upperPrices = sorted.slice(medianIndex);
-
-    if (lowerPrices.length === 0 || upperPrices.length === 0) return null;
-
-    const support = Math.min(...lowerPrices);
-    const resistance = Math.max(...upperPrices);
+    if (!resistance || !support || resistance <= support) return null;
 
     const width = ((resistance - support) / support) * 100;
     if (width < minWidth || width > maxWidth) return null;
@@ -1157,6 +1193,13 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
 
     const level = (signalType === 'NEAR_RESISTANCE' || signalType === 'BREAKOUT') ? resistance : support;
 
+    const rr1 = (Math.abs(target1 - currentPrice) / (Math.abs(currentPrice - stopLoss) || 1)).toFixed(2);
+    const rr2 = (Math.abs(target2 - currentPrice) / (Math.abs(currentPrice - stopLoss) || 1)).toFixed(2);
+    const rr3 = (Math.abs(target3 - currentPrice) / (Math.abs(currentPrice - stopLoss) || 1)).toFixed(2);
+    const entryZone = isBullish
+        ? `₹${(resistance * 1.001).toFixed(1)} - ₹${(resistance * 1.005).toFixed(1)}`
+        : `₹${(support * 0.995).toFixed(1)} - ₹${(support * 0.999).toFixed(1)}`;
+
     return {
         symbol,
         type: formattedType,
@@ -1169,9 +1212,12 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
             resistance: parseFloat(resistance.toFixed(2)),
             width_percent: parseFloat(boxWidthPercent.toFixed(2)),
             duration_candles: lookback,
+            resistance_touches: touches.resistance,
+            support_touches: touches.support,
             touches_resistance: touches.resistance,
             touches_support: touches.support,
             quality_score: quality,
+            inside_percent: parseFloat((insidePercent * 100).toFixed(1)),
             consolidation: parseFloat((insidePercent * 100).toFixed(1)) + '%'
         },
 
@@ -1201,21 +1247,22 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
         },
 
         trade_plan: {
+            entry_zone: entryZone,
             entry: isBullish ?
                 [`Rs.${(resistance * 1.001).toFixed(2)} (Aggressive)`, `Rs.${(resistance * 1.005).toFixed(2)} (Conservative)`] :
                 [`Rs.${(support * 0.999).toFixed(2)} (Aggressive)`, `Rs.${(support * 0.995).toFixed(2)} (Conservative)`],
             stop_loss: parseFloat(stopLoss.toFixed(2)),
             stop_loss_percent: ((Math.abs(currentPrice - stopLoss) / currentPrice) * 100).toFixed(2) + '%',
+            target_1: parseFloat(target1.toFixed(2)),
+            target_2: parseFloat(target2.toFixed(2)),
+            target_3: parseFloat(target3.toFixed(2)),
             targets: [
                 parseFloat(target1.toFixed(2)),
                 parseFloat(target2.toFixed(2)),
                 parseFloat(target3.toFixed(2))
             ],
-            risk_reward: [
-                (Math.abs(target1 - currentPrice) / Math.abs(currentPrice - stopLoss)).toFixed(2),
-                (Math.abs(target2 - currentPrice) / Math.abs(currentPrice - stopLoss)).toFixed(2),
-                (Math.abs(target3 - currentPrice) / Math.abs(currentPrice - stopLoss)).toFixed(2)
-            ],
+            risk_reward_1: rr1,
+            risk_reward: [rr1, rr2, rr3],
             expected_holding: timeframe
         },
 
@@ -1299,18 +1346,24 @@ function findPriceCluster(prices, tolerancePercent) {
 function detectTouches(slice, support, resistance, touchZone) {
     let touchesResistance = 0;
     let touchesSupport = 0;
+    let lastResIdx = -10;
+    let lastSupIdx = -10;
 
-    slice.forEach(q => {
-        // Resistance touches
-        if (Math.abs(q.high - resistance) / resistance < touchZone ||
-            (q.close > resistance * 0.98 && q.close < resistance * 1.02)) {
+    slice.forEach((q, idx) => {
+        // Debounced Resistance touch (at least 2 candles apart)
+        const hitRes = Math.abs(q.high - resistance) / resistance <= touchZone ||
+            (q.high >= resistance * (1 - touchZone) && q.close <= resistance * (1 + touchZone));
+        if (hitRes && idx - lastResIdx >= 2) {
             touchesResistance++;
+            lastResIdx = idx;
         }
 
-        // Support touches
-        if (Math.abs(q.low - support) / support < touchZone ||
-            (q.close > support * 0.98 && q.close < support * 1.02)) {
+        // Debounced Support touch (at least 2 candles apart)
+        const hitSup = Math.abs(q.low - support) / support <= touchZone ||
+            (q.low <= support * (1 + touchZone) && q.close >= support * (1 - touchZone));
+        if (hitSup && idx - lastSupIdx >= 2) {
             touchesSupport++;
+            lastSupIdx = idx;
         }
     });
 
@@ -2112,9 +2165,10 @@ const fetchYahooData = async (symbol, interval) => {
     try {
         // Range selection: enough candles for box detection (need 50+)
         let range = '1y';           // 1d  → ~252 candles
-        if (interval === '5m') range = '5d';   // 5m  → ~390 candles (5d × 78)
-        if (interval === '15m') range = '5d';   // 15m → ~130 candles (5d × 26)
-        if (interval === '1h') range = '3mo';  // 1h  → ~504 candles (3mo × 168)
+        if (interval === '5m') range = '5d';    // 5m  → ~375 candles
+        if (interval === '15m') range = '1mo';  // 15m → ~500 candles
+        if (interval === '30m') range = '1mo';  // 30m → ~250 candles
+        if (interval === '1h') range = '3mo';   // 1h  → ~420 candles
         if (interval === '1wk') range = '5y';   // 1wk → ~260 candles
         if (interval === '1mo') range = 'max';  // 1mo → max available
 
@@ -2556,12 +2610,9 @@ app.get('/api/scan-box', async (req, res) => {
     const results = [];
     const stocksToScan = NIFTY_STOCKS.slice(0, limit);
 
-    // Minimum candle requirement varies by timeframe
-    // Intraday timeframes have fewer candles per day
-    const minCandles = ['5m', '15m'].includes(timeframe) ? 40 : 50;
-
-    // Use smaller batches for intraday to avoid rate limiting
-    const batchSize = ['5m', '15m'].includes(timeframe) ? 5 : 10;
+    const isIntraday = ['5m', '15m', '30m', '1h'].includes(timeframe);
+    const minCandles = timeframe === '1mo' ? 30 : isIntraday ? 40 : 45;
+    const batchSize = ['5m', '15m', '30m'].includes(timeframe) ? 5 : 10;
 
     for (let i = 0; i < stocksToScan.length; i += batchSize) {
         const batch = stocksToScan.slice(i, i + batchSize);
