@@ -1,10 +1,27 @@
+export type ChartStyleType =
+  | 'candles'
+  | 'hollow'
+  | 'heikin_ashi'
+  | 'line'
+  | 'area'
+  | 'bars';
+
+export type PriceScaleMode = 'normal' | 'logarithmic' | 'percentage';
+
 export type DrawingToolType =
   | 'cursor'
   | 'horizontal_line'
+  | 'vertical_line'
   | 'trendline'
+  | 'ray'
+  | 'channel'
   | 'support_resistance'
   | 'rectangle'
   | 'fibonacci'
+  | 'long_position'
+  | 'short_position'
+  | 'measure'
+  | 'text_note'
   | 'price_marker';
 
 export interface ChartPoint {
@@ -18,6 +35,16 @@ export interface ChartDrawing {
   points: ChartPoint[];
   color: string;
   label?: string;
+  createdAt: string;
+}
+
+export interface PriceAlertItem {
+  id: string;
+  symbol: string;
+  market: string;
+  price: number;
+  condition: 'above' | 'below';
+  note?: string;
   createdAt: string;
 }
 

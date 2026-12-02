@@ -10,9 +10,15 @@ export type IndicatorId =
   | 'vwap'
   | 'bb'
   | 'supertrend'
+  | 'psar'
+  | 'donchian'
   | 'rsi14'
   | 'macd'
-  | 'atr14';
+  | 'atr14'
+  | 'stoch'
+  | 'adx14'
+  | 'cci20'
+  | 'obv';
 
 export interface IndicatorConfig {
   id: IndicatorId;
@@ -48,6 +54,12 @@ export interface SupertrendPoint {
   direction: 1 | -1;
 }
 
+export interface StochPoint {
+  time: number;
+  k: number;
+  d: number;
+}
+
 export interface CalculatedIndicators {
   ema9: LinePoint[];
   ema20: LinePoint[];
@@ -60,8 +72,14 @@ export interface CalculatedIndicators {
   vwap: LinePoint[];
   bb: BollingerPoint[];
   supertrend: SupertrendPoint[];
+  psar: LinePoint[];
+  donchian: BollingerPoint[];
   rsi14: LinePoint[];
   macd: MACDPoint[];
   atr14: LinePoint[];
+  stoch: StochPoint[];
+  adx14: LinePoint[];
+  cci20: LinePoint[];
+  obv: LinePoint[];
   warnings: Partial<Record<IndicatorId, string>>;
 }

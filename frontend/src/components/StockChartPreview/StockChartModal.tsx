@@ -11,7 +11,7 @@ import { calculateAllIndicators } from '../../services/indicatorService';
 import { getDrawings, saveDrawings, isInWatchlist, toggleWatchlistItem } from '../../services/chartService';
 import type { ChartTimeframe, MarketChartResponse, MarketCode } from '../../types/market.types';
 import type { IndicatorId } from '../../types/indicator.types';
-import type { ChartDrawing, ChartViewportAction, DrawingToolType, PatternOverlayData } from '../../types/chart.types';
+import type { ChartDrawing, ChartStyleType, ChartViewportAction, DrawingToolType, PatternOverlayData, PriceScaleMode } from '../../types/chart.types';
 
 interface StockChartModalProps {
   isOpen: boolean;
@@ -37,8 +37,14 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeIndicators, setActiveIndicators] = useState<IndicatorId[]>(['ema20', 'ema50', 'rsi14']);
+  const [chartStyle, setChartStyle] = useState<ChartStyleType>('candles');
+  const [priceScaleMode, setPriceScaleMode] = useState<PriceScaleMode>('normal');
   const [activeTool, setActiveTool] = useState<DrawingToolType>('cursor');
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
+  const [magnetMode, setMagnetMode] = useState(false);
+  const [lockDrawings, setLockDrawings] = useState(false);
+  const [showDrawings, setShowDrawings] = useState(true);
+  const [screenshotNonce, setScreenshotNonce] = useState(0);
   const [viewportAction, setViewportAction] = useState<ChartViewportAction | null>(null);
   const [inWatchlist, setInWatchlist] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -135,9 +141,9 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
 
   if (!isOpen) return null;
 
-  const showRSI = activeIndicators.includes('rsi14');
-  const showMACD = activeIndicators.includes('macd');
-  const showATR = activeIndicators.includes('atr14');
+  const subPanelIds = (['rsi14', 'macd', 'stoch', 'adx14', 'cci20', 'atr14', 'obv'] as const).filter((id) =>
+    activeIndicators.includes(id)
+  );
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 md:p-4">
@@ -163,6 +169,8 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
           symbol={symbol}
           market={market}
           timeframe={timeframe}
+          chartStyle={chartStyle}
+          priceScaleMode={priceScaleMode}
           supportedTimeframes={chartData?.supportedTimeframes}
           activeIndicators={activeIndicators}
           indicatorWarnings={indicators.warnings}
@@ -173,10 +181,22 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
           }}
           onChangeMarket={(m) => setMarket(m)}
           onSelectTimeframe={(tf) => setTimeframe(tf)}
+          onChangeChartStyle={setChartStyle}
+          onChangePriceScaleMode={setPriceScaleMode}
           onToggleIndicator={handleToggleIndicator}
+          onClearIndicators={() => setActiveIndicators([])}
+          onScreenshot={() => setScreenshotNonce(n => n + 1)}
           onZoomIn={() => setViewportAction({ type: 'zoom_in', nonce: Date.now() })}
           onZoomOut={() => setViewportAction({ type: 'zoom_out', nonce: Date.now() })}
           onResetZoom={() => setViewportAction({ type: 'reset', nonce: Date.now() })}
+          onResetChart={() => {
+            setChartStyle('candles');
+            setPriceScaleMode('normal');
+            setActiveTool('cursor');
+            setDrawings([]);
+            saveDrawings(symbol, market, []);
+            setViewportAction({ type: 'reset', nonce: Date.now() });
+          }}
           onRefresh={() => setRefreshNonce(n => n + 1)}
         />
 
@@ -184,7 +204,13 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
           <DrawingToolbar
             activeTool={activeTool}
             drawingCount={drawings.length}
+            magnetMode={magnetMode}
+            lockDrawings={lockDrawings}
+            showDrawings={showDrawings}
             onSelectTool={setActiveTool}
+            onToggleMagnet={() => setMagnetMode(v => !v)}
+            onToggleLock={() => setLockDrawings(v => !v)}
+            onToggleShow={() => setShowDrawings(v => !v)}
             onRemoveLast={handleRemoveLastDrawing}
             onClearAll={handleClearDrawings}
           />
@@ -204,17 +230,24 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
                   candles={chartData.candles}
                   indicators={indicators}
                   activeIndicators={activeIndicators}
+                  chartStyle={chartStyle}
+                  priceScaleMode={priceScaleMode}
                   activeTool={activeTool}
                   drawings={drawings}
+                  showDrawings={showDrawings}
+                  lockDrawings={lockDrawings}
+                  magnetMode={magnetMode}
                   viewportAction={viewportAction}
+                  screenshotNonce={screenshotNonce}
                   patternOverlay={patternOverlay}
                   currency={chartData.currency}
                   height={400}
                   onAddDrawing={handleAddDrawing}
+                  onToggleIndicator={handleToggleIndicator}
                 />
-                {showRSI && <IndicatorPanel indicatorId="rsi14" indicators={indicators} />}
-                {showMACD && <IndicatorPanel indicatorId="macd" indicators={indicators} />}
-                {showATR && <IndicatorPanel indicatorId="atr14" indicators={indicators} />}
+                {subPanelIds.map((panelId) => (
+                  <IndicatorPanel key={panelId} indicatorId={panelId} indicators={indicators} />
+                ))}
               </>
             )}
           </div>

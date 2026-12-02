@@ -1,8 +1,45 @@
-import type { ChartDrawing } from '../types/chart.types';
+import type { ChartDrawing, PriceAlertItem } from '../types/chart.types';
 import type { MarketCode, WatchlistItem } from '../types/market.types';
 
 const DRAWINGS_PREFIX = 'chart_drawings_v1';
 const WATCHLIST_KEY = 'trading_watchlist_v1';
+const ALERTS_KEY = 'trading_price_alerts_v1';
+
+export function getPriceAlerts(symbol?: string, market?: MarketCode): PriceAlertItem[] {
+  try {
+    const raw = localStorage.getItem(ALERTS_KEY);
+    if (!raw) return [];
+    const parsed: PriceAlertItem[] = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    if (symbol && market) {
+      return parsed.filter(a => a.symbol === symbol.toUpperCase() && a.market === market);
+    }
+    return parsed;
+  } catch {
+    return [];
+  }
+}
+
+export function addPriceAlert(alert: Omit<PriceAlertItem, 'id' | 'createdAt'>): PriceAlertItem[] {
+  const all = getPriceAlerts();
+  const next: PriceAlertItem[] = [
+    {
+      ...alert,
+      symbol: alert.symbol.toUpperCase(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString()
+    },
+    ...all
+  ];
+  localStorage.setItem(ALERTS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function removePriceAlert(id: string): PriceAlertItem[] {
+  const next = getPriceAlerts().filter(a => a.id !== id);
+  localStorage.setItem(ALERTS_KEY, JSON.stringify(next));
+  return next;
+}
 
 export function getDrawings(symbol: string, market: MarketCode): ChartDrawing[] {
   try {

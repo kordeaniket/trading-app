@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   createChart,
   ColorType,
   CrosshairMode,
+  PriceScaleMode as LWPriceScaleMode,
   CandlestickSeries,
   HistogramSeries,
   LineSeries,
+  AreaSeries,
+  BarSeries,
   type IChartApi,
   type ISeriesApi,
   type Time
@@ -13,19 +16,37 @@ import {
 import { INDICATOR_CONFIGS } from '../../services/indicatorService';
 import type { OHLCVCandle } from '../../types/market.types';
 import type { CalculatedIndicators, IndicatorId } from '../../types/indicator.types';
-import type { ChartDrawing, ChartPoint, ChartViewportAction, DrawingToolType, PatternOverlayData } from '../../types/chart.types';
+import type {
+  ChartDrawing,
+  ChartPoint,
+  ChartStyleType,
+  ChartViewportAction,
+  DrawingToolType,
+  PatternOverlayData,
+  PriceAlertItem,
+  PriceScaleMode
+} from '../../types/chart.types';
 
 interface StockChartProps {
   candles: OHLCVCandle[];
   indicators: CalculatedIndicators;
   activeIndicators: IndicatorId[];
+  chartStyle?: ChartStyleType;
+  priceScaleMode?: PriceScaleMode;
   activeTool: DrawingToolType;
   drawings: ChartDrawing[];
+  showDrawings?: boolean;
+  lockDrawings?: boolean;
+  magnetMode?: boolean;
+  alerts?: PriceAlertItem[];
+  compareData?: { symbol: string; candles: OHLCVCandle[] } | null;
   viewportAction: ChartViewportAction | null;
+  screenshotNonce?: number;
   patternOverlay?: PatternOverlayData | null;
   currency?: string;
   height?: number;
   onAddDrawing: (drawing: ChartDrawing) => void;
+  onToggleIndicator?: (id: IndicatorId) => void;
 }
 
 interface HoverOHLCV {
@@ -38,22 +59,59 @@ interface HoverOHLCV {
 
 const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
+function computeHeikinAshi(candles: OHLCVCandle[]): OHLCVCandle[] {
+  if (candles.length === 0) return [];
+  const out: OHLCVCandle[] = [];
+  let prevOpen = (candles[0].open + candles[0].close) / 2;
+  let prevClose = (candles[0].open + candles[0].high + candles[0].low + candles[0].close) / 4;
+
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    const haClose = (c.open + c.high + c.low + c.close) / 4;
+    const haOpen = i === 0 ? prevOpen : (prevOpen + prevClose) / 2;
+    const haHigh = Math.max(c.high, haOpen, haClose);
+    const haLow = Math.min(c.low, haOpen, haClose);
+    out.push({
+      time: c.time,
+      open: Number(haOpen.toFixed(2)),
+      high: Number(haHigh.toFixed(2)),
+      low: Number(haLow.toFixed(2)),
+      close: Number(haClose.toFixed(2)),
+      volume: c.volume
+    });
+    prevOpen = haOpen;
+    prevClose = haClose;
+  }
+  return out;
+}
+
 export const StockChart: React.FC<StockChartProps> = ({
   candles,
   indicators,
   activeIndicators,
+  chartStyle = 'candles',
+  priceScaleMode = 'normal',
   activeTool,
   drawings,
+  showDrawings = true,
+  lockDrawings = false,
+  magnetMode = false,
+  alerts = [],
+  compareData = null,
   viewportAction,
+  screenshotNonce = 0,
   patternOverlay,
   currency = 'INR',
   height = 440,
-  onAddDrawing
+  onAddDrawing,
+  onToggleIndicator
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mainSeriesRef = useRef<ISeriesApi<any> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const compareSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const overlaySeriesRef = useRef<Map<string, ISeriesApi<'Line'>>>(new Map());
 
   const [hoverData, setHoverData] = useState<HoverOHLCV | null>(null);
@@ -62,12 +120,16 @@ export const StockChart: React.FC<StockChartProps> = ({
 
   const currencySymbol = currency === 'INR' ? '₹' : '$';
 
-  // Reset pending 2-click drawing if tool changes
+  const displayCandles = useMemo(
+    () => (chartStyle === 'heikin_ashi' ? computeHeikinAshi(candles) : candles),
+    [candles, chartStyle]
+  );
+
   useEffect(() => {
     setPendingPoint(null);
   }, [activeTool]);
 
-  // Initialize main chart instance once
+  // Initialize main chart instance when height or chartStyle changes
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -102,13 +164,43 @@ export const StockChart: React.FC<StockChartProps> = ({
       handleScale: true
     });
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#10b981',
-      downColor: '#f43f5e',
-      borderVisible: false,
-      wickUpColor: '#10b981',
-      wickDownColor: '#f43f5e'
-    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let mainSeries: ISeriesApi<any>;
+    if (chartStyle === 'line') {
+      mainSeries = chart.addSeries(LineSeries, {
+        color: '#38bdf8',
+        lineWidth: 2
+      });
+    } else if (chartStyle === 'area') {
+      mainSeries = chart.addSeries(AreaSeries, {
+        lineColor: '#38bdf8',
+        topColor: 'rgba(56, 189, 248, 0.28)',
+        bottomColor: 'rgba(56, 189, 248, 0.02)',
+        lineWidth: 2
+      });
+    } else if (chartStyle === 'bars') {
+      mainSeries = chart.addSeries(BarSeries, {
+        upColor: '#10b981',
+        downColor: '#f43f5e'
+      });
+    } else if (chartStyle === 'hollow') {
+      mainSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'transparent',
+        downColor: '#f43f5e',
+        borderUpColor: '#10b981',
+        borderDownColor: '#f43f5e',
+        wickUpColor: '#10b981',
+        wickDownColor: '#f43f5e'
+      });
+    } else {
+      mainSeries = chart.addSeries(CandlestickSeries, {
+        upColor: '#10b981',
+        downColor: '#f43f5e',
+        borderVisible: false,
+        wickUpColor: '#10b981',
+        wickDownColor: '#f43f5e'
+      });
+    }
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
@@ -120,7 +212,7 @@ export const StockChart: React.FC<StockChartProps> = ({
     });
 
     chartRef.current = chart;
-    candleSeriesRef.current = candleSeries;
+    mainSeriesRef.current = mainSeries;
     volumeSeriesRef.current = volumeSeries;
 
     const triggerOverlaySync = () => setSvgTick(t => t + 1);
@@ -131,16 +223,19 @@ export const StockChart: React.FC<StockChartProps> = ({
         setHoverData(null);
         return;
       }
-      const cData = param.seriesData.get(candleSeries) as { open?: number; high?: number; low?: number; close?: number } | undefined;
+      const cData = param.seriesData.get(mainSeries) as { open?: number; high?: number; low?: number; close?: number; value?: number } | undefined;
       const vData = param.seriesData.get(volumeSeries) as { value?: number } | undefined;
-      if (cData && cData.close !== undefined) {
-        setHoverData({
-          open: cData.open ?? cData.close,
-          high: cData.high ?? cData.close,
-          low: cData.low ?? cData.close,
-          close: cData.close,
-          volume: vData?.value ?? 0
-        });
+      if (cData) {
+        const closeVal = cData.close ?? cData.value;
+        if (closeVal !== undefined) {
+          setHoverData({
+            open: cData.open ?? closeVal,
+            high: cData.high ?? closeVal,
+            low: cData.low ?? closeVal,
+            close: closeVal,
+            volume: vData?.value ?? 0
+          });
+        }
       }
     });
 
@@ -159,32 +254,57 @@ export const StockChart: React.FC<StockChartProps> = ({
       ro.disconnect();
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(triggerOverlaySync);
       overlaySeriesRef.current.clear();
+      compareSeriesRef.current = null;
       chart.remove();
       chartRef.current = null;
-      candleSeriesRef.current = null;
+      mainSeriesRef.current = null;
       volumeSeriesRef.current = null;
     };
-  }, [height]);
+  }, [height, chartStyle]);
+
+  // Apply price scale mode (normal / logarithmic / percentage)
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const modeMap: Record<PriceScaleMode, LWPriceScaleMode> = {
+      normal: LWPriceScaleMode.Normal,
+      logarithmic: LWPriceScaleMode.Logarithmic,
+      percentage: LWPriceScaleMode.Percentage
+    };
+    chart.priceScale('right').applyOptions({
+      mode: modeMap[priceScaleMode]
+    });
+    setSvgTick(t => t + 1);
+  }, [priceScaleMode]);
 
   // Update candle & volume data
   useEffect(() => {
-    const candleSeries = candleSeriesRef.current;
+    const mainSeries = mainSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
     const chart = chartRef.current;
-    if (!candleSeries || !volumeSeries || !chart) return;
+    if (!mainSeries || !volumeSeries || !chart) return;
 
-    candleSeries.setData(
-      candles.map(c => ({
-        time: c.time as Time,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close
-      }))
-    );
+    if (chartStyle === 'line' || chartStyle === 'area') {
+      mainSeries.setData(
+        displayCandles.map(c => ({
+          time: c.time as Time,
+          value: c.close
+        }))
+      );
+    } else {
+      mainSeries.setData(
+        displayCandles.map(c => ({
+          time: c.time as Time,
+          open: c.open,
+          high: c.high,
+          low: c.low,
+          close: c.close
+        }))
+      );
+    }
 
     volumeSeries.setData(
-      candles.map(c => ({
+      displayCandles.map(c => ({
         time: c.time as Time,
         value: c.volume,
         color: c.close >= c.open ? 'rgba(16, 185, 129, 0.35)' : 'rgba(244, 63, 94, 0.35)'
@@ -193,19 +313,43 @@ export const StockChart: React.FC<StockChartProps> = ({
 
     chart.timeScale().fitContent();
     setSvgTick(t => t + 1);
-  }, [candles]);
+  }, [displayCandles, chartStyle]);
+
+  // Sync comparison symbol overlay
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (compareSeriesRef.current) {
+      try {
+        chart.removeSeries(compareSeriesRef.current);
+      } catch {
+        // Ignore
+      }
+      compareSeriesRef.current = null;
+    }
+
+    if (compareData && compareData.candles.length > 0 && displayCandles.length > 0) {
+      const series = chart.addSeries(LineSeries, {
+        color: '#f59e0b',
+        lineWidth: 2,
+        priceScaleId: 'right',
+        title: compareData.symbol
+      });
+      series.setData(compareData.candles.map(c => ({ time: c.time as Time, value: c.close })));
+      compareSeriesRef.current = series;
+    }
+  }, [compareData, displayCandles]);
 
   // Sync overlay indicator series without re-creating chart
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
 
-    // Remove previous overlay series
     overlaySeriesRef.current.forEach((series) => {
       try {
         chart.removeSeries(series);
       } catch {
-        // Ignore if already removed
+        // Ignore
       }
     });
     overlaySeriesRef.current.clear();
@@ -230,9 +374,7 @@ export const StockChart: React.FC<StockChartProps> = ({
     for (const id of simpleMAIds) {
       if (activeIndicators.includes(id)) {
         const cfg = INDICATOR_CONFIGS.find(c => c.id === id);
-        if (cfg) {
-          addLine(id, cfg.color, indicators[id], 2);
-        }
+        if (cfg) addLine(id, cfg.color, indicators[id], 2);
       }
     }
 
@@ -243,9 +385,40 @@ export const StockChart: React.FC<StockChartProps> = ({
     }
 
     if (activeIndicators.includes('supertrend') && indicators.supertrend.length > 0) {
-      addLine('supertrend', '#10b981', indicators.supertrend.map(p => ({ time: p.time, value: p.value })), 2);
+      const stSeries = chart.addSeries(LineSeries, {
+        color: '#10b981',
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false
+      });
+      stSeries.setData(
+        indicators.supertrend.map(p => ({
+          time: p.time as Time,
+          value: p.value,
+          color: p.direction === 1 ? '#10b981' : '#f43f5e'
+        }))
+      );
+      overlaySeriesRef.current.set('supertrend', stSeries);
     }
-  }, [activeIndicators, indicators]);
+
+    if (activeIndicators.includes('psar') && indicators.psar.length > 0) {
+      const psarSeries = chart.addSeries(LineSeries, {
+        color: '#f472b6',
+        lineWidth: 1,
+        lineStyle: 3,
+        priceLineVisible: false,
+        lastValueVisible: false
+      });
+      psarSeries.setData(indicators.psar.map(p => ({ time: p.time as Time, value: p.value })));
+      overlaySeriesRef.current.set('psar', psarSeries);
+    }
+
+    if (activeIndicators.includes('donchian') && indicators.donchian.length > 0) {
+      addLine('dc_upper', '#14b8a6', indicators.donchian.map(p => ({ time: p.time, value: p.upper })), 1);
+      addLine('dc_middle', '#0d9488', indicators.donchian.map(p => ({ time: p.time, value: p.middle })), 1, 2);
+      addLine('dc_lower', '#14b8a6', indicators.donchian.map(p => ({ time: p.time, value: p.lower })), 1);
+    }
+  }, [activeIndicators, indicators, chartStyle, height]);
 
   // Handle Zoom In / Out / Reset
   useEffect(() => {
@@ -266,38 +439,91 @@ export const StockChart: React.FC<StockChartProps> = ({
     }
   }, [viewportAction]);
 
+  // Handle Screenshot Export
+  useEffect(() => {
+    if (!screenshotNonce || !chartRef.current) return;
+    try {
+      const canvas = chartRef.current.takeScreenshot();
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chart-${Date.now()}.png`;
+      a.click();
+    } catch (err) {
+      console.warn('Screenshot failed:', err);
+    }
+  }, [screenshotNonce]);
+
+  // Magnet helper: snap price to nearest OHLC of clicked candle
+  const applyMagnet = useCallback(
+    (time: number, rawPrice: number): number => {
+      if (!magnetMode || displayCandles.length === 0) return rawPrice;
+      let nearest = displayCandles[0];
+      let minDist = Math.abs(nearest.time - time);
+      for (const c of displayCandles) {
+        const d = Math.abs(c.time - time);
+        if (d < minDist) {
+          minDist = d;
+          nearest = c;
+        }
+      }
+      const candidates = [nearest.open, nearest.high, nearest.low, nearest.close];
+      let bestPrice = candidates[0];
+      let bestDiff = Math.abs(bestPrice - rawPrice);
+      for (const p of candidates) {
+        const diff = Math.abs(p - rawPrice);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestPrice = p;
+        }
+      }
+      return bestPrice;
+    },
+    [magnetMode, displayCandles]
+  );
+
   // Handle mouse click for interactive drawings
   const handleOverlayClick = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
-      if (activeTool === 'cursor') return;
+      if (activeTool === 'cursor' || lockDrawings) return;
       const chart = chartRef.current;
-      const candleSeries = candleSeriesRef.current;
+      const mainSeries = mainSeriesRef.current;
       const svg = e.currentTarget;
-      if (!chart || !candleSeries || candles.length === 0) return;
+      if (!chart || !mainSeries || displayCandles.length === 0) return;
 
       const rect = svg.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
 
-      const price = candleSeries.coordinateToPrice(y);
+      const rawPrice = mainSeries.coordinateToPrice(y);
       const timeRaw = chart.timeScale().coordinateToTime(x);
-      const time = typeof timeRaw === 'number' ? timeRaw : candles[candles.length - 1].time;
-      if (price === null) return;
+      const time = typeof timeRaw === 'number' ? timeRaw : displayCandles[displayCandles.length - 1].time;
+      if (rawPrice === null) return;
 
-      const clickedPoint: ChartPoint = { time, price: Number(price.toFixed(2)) };
-      const singleClickTools: DrawingToolType[] = ['horizontal_line', 'support_resistance', 'price_marker'];
+      const snappedPrice = applyMagnet(time, rawPrice);
+      const clickedPoint: ChartPoint = { time, price: Number(snappedPrice.toFixed(2)) };
+      const singleClickTools: DrawingToolType[] = ['horizontal_line', 'vertical_line', 'support_resistance', 'price_marker', 'text_note'];
 
       if (singleClickTools.includes(activeTool)) {
+        let label: string | undefined;
+        if (activeTool === 'text_note') {
+          const input = window.prompt('Enter chart annotation text:', 'Key Level');
+          if (!input) return;
+          label = input;
+        }
         const colorMap: Record<string, string> = {
           horizontal_line: '#38bdf8',
+          vertical_line: '#94a3b8',
           support_resistance: '#f59e0b',
-          price_marker: '#a855f7'
+          price_marker: '#a855f7',
+          text_note: '#e2e8f0'
         };
         onAddDrawing({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           type: activeTool as ChartDrawing['type'],
           points: [clickedPoint],
           color: colorMap[activeTool] || '#38bdf8',
+          label,
           createdAt: new Date().toISOString()
         });
         return;
@@ -308,8 +534,13 @@ export const StockChart: React.FC<StockChartProps> = ({
       } else {
         const colorMap: Record<string, string> = {
           trendline: '#22c55e',
+          ray: '#38bdf8',
+          channel: '#a855f7',
           rectangle: '#38bdf8',
-          fibonacci: '#eab308'
+          fibonacci: '#eab308',
+          long_position: '#10b981',
+          short_position: '#f43f5e',
+          measure: '#94a3b8'
         };
         onAddDrawing({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -321,21 +552,20 @@ export const StockChart: React.FC<StockChartProps> = ({
         setPendingPoint(null);
       }
     },
-    [activeTool, candles, onAddDrawing, pendingPoint]
+    [activeTool, lockDrawings, displayCandles, applyMagnet, onAddDrawing, pendingPoint]
   );
 
-  // Convert time/price to pixel coordinates for SVG overlay
   const toCoords = (pt: ChartPoint): { x: number; y: number } | null => {
     const chart = chartRef.current;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries) return null;
+    const mainSeries = mainSeriesRef.current;
+    if (!chart || !mainSeries) return null;
     const x = chart.timeScale().timeToCoordinate(pt.time as Time);
-    const y = candleSeries.priceToCoordinate(pt.price);
+    const y = mainSeries.priceToCoordinate(pt.price);
     if (x === null || y === null) return null;
     return { x, y };
   };
 
-  const lastCandle = candles[candles.length - 1];
+  const lastCandle = displayCandles[displayCandles.length - 1];
   const displayOHLCV: HoverOHLCV | null = hoverData || (lastCandle ? {
     open: lastCandle.open,
     high: lastCandle.high,
@@ -346,39 +576,108 @@ export const StockChart: React.FC<StockChartProps> = ({
 
   return (
     <div className="relative w-full bg-[#0b0f19] select-none" style={{ height }}>
-      {/* Live OHLCV Crosshair Readout */}
       {displayOHLCV && (
-        <div className="absolute top-2 left-3 z-20 flex flex-wrap items-center gap-3 text-[11px] font-medium bg-[#0b0f19]/85 px-2.5 py-1 rounded border border-slate-800/80 tabular-nums pointer-events-none">
-          <span className="text-slate-400">O <strong className="text-slate-100">{currencySymbol}{displayOHLCV.open.toFixed(2)}</strong></span>
-          <span className="text-slate-400">H <strong className="text-emerald-400">{currencySymbol}{displayOHLCV.high.toFixed(2)}</strong></span>
-          <span className="text-slate-400">L <strong className="text-rose-400">{currencySymbol}{displayOHLCV.low.toFixed(2)}</strong></span>
-          <span className="text-slate-400">C <strong className="text-white">{currencySymbol}{displayOHLCV.close.toFixed(2)}</strong></span>
-          <span className="text-slate-400">Vol <strong className="text-indigo-300">{displayOHLCV.volume.toLocaleString()}</strong></span>
+        <div className="absolute top-2 left-3 z-20 flex flex-col gap-1 pointer-events-none max-w-[85%]">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium bg-[#0b0f19]/85 px-2.5 py-1 rounded border border-slate-800/80 tabular-nums">
+            <span className="text-slate-400">O <strong className="text-slate-100">{currencySymbol}{displayOHLCV.open.toFixed(2)}</strong></span>
+            <span className="text-slate-400">H <strong className="text-emerald-400">{currencySymbol}{displayOHLCV.high.toFixed(2)}</strong></span>
+            <span className="text-slate-400">L <strong className="text-rose-400">{currencySymbol}{displayOHLCV.low.toFixed(2)}</strong></span>
+            <span className="text-slate-400">C <strong className="text-white">{currencySymbol}{displayOHLCV.close.toFixed(2)}</strong></span>
+            <span className="text-slate-400">Vol <strong className="text-indigo-300">{displayOHLCV.volume.toLocaleString()}</strong></span>
+            {compareData && (
+              <span className="text-amber-300 font-semibold">vs {compareData.symbol}</span>
+            )}
+          </div>
+
+          {activeIndicators.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 pointer-events-auto">
+              {activeIndicators.map((id) => {
+                const cfg = INDICATOR_CONFIGS.find(c => c.id === id);
+                if (!cfg) return null;
+                const warn = indicators.warnings[id];
+                let latestVal = '';
+                if (!warn) {
+                  if ((id === 'bb' || id === 'donchian') && indicators[id].length > 0) {
+                    const lastBand = indicators[id][indicators[id].length - 1];
+                    latestVal = `${lastBand.upper.toFixed(1)}/${lastBand.lower.toFixed(1)}`;
+                  } else if (id === 'supertrend' && indicators.supertrend.length > 0) {
+                    latestVal = indicators.supertrend[indicators.supertrend.length - 1].value.toFixed(2);
+                  } else if (id === 'macd' && indicators.macd.length > 0) {
+                    latestVal = indicators.macd[indicators.macd.length - 1].macd.toFixed(2);
+                  } else if (id === 'stoch' && indicators.stoch.length > 0) {
+                    const lastS = indicators.stoch[indicators.stoch.length - 1];
+                    latestVal = `${lastS.k.toFixed(0)}/${lastS.d.toFixed(0)}`;
+                  } else if (id !== 'bb' && id !== 'donchian' && id !== 'supertrend' && id !== 'macd' && id !== 'stoch') {
+                    const arr = indicators[id];
+                    if (arr && arr.length > 0) latestVal = arr[arr.length - 1].value.toFixed(2);
+                  }
+                }
+                return (
+                  <span
+                    key={id}
+                    title={warn || cfg.description}
+                    className="inline-flex items-center gap-1 bg-[#0b0f19]/85 border border-slate-800 px-1.5 py-0.5 rounded text-[10px] text-slate-200 tabular-nums"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cfg.color }} />
+                    <span className="font-semibold">{cfg.label}</span>
+                    {warn ? (
+                      <span className="text-amber-400">(Low data)</span>
+                    ) : latestVal ? (
+                      <span className="text-slate-400">{latestVal}</span>
+                    ) : null}
+                    {onToggleIndicator && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleIndicator(id)}
+                        className="text-slate-500 hover:text-rose-400 ml-0.5 leading-none"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {activeTool !== 'cursor' && (
+      {activeTool !== 'cursor' && !lockDrawings && (
         <div className="absolute top-2 right-16 z-20 text-[10px] font-semibold bg-indigo-600/90 text-white px-2 py-0.5 rounded pointer-events-none">
-          {pendingPoint ? 'Click 2nd point to complete' : `Drawing: ${activeTool.replace('_', ' ')}`}
+          {pendingPoint ? 'Click 2nd point to complete' : `Tool: ${activeTool.replace(/_/g, ' ')}`}
         </div>
       )}
 
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Interactive SVG Drawing Overlay */}
+      {/* Interactive SVG Drawing & Pattern Overlay */}
       <svg
         key={svgTick}
         onClick={handleOverlayClick}
         className={`absolute inset-0 w-full h-full z-10 ${
-          activeTool === 'cursor' ? 'pointer-events-none' : 'cursor-crosshair pointer-events-auto'
+          activeTool === 'cursor' || lockDrawings ? 'pointer-events-none' : 'cursor-crosshair pointer-events-auto'
         }`}
       >
-        {drawings.map((d) => {
+        {/* Price Alert Lines */}
+        {alerts.map((al) => {
+          const y = mainSeriesRef.current?.priceToCoordinate(al.price);
+          if (y === null || y === undefined) return null;
+          return (
+            <g key={al.id}>
+              <line x1="0" y1={y} x2="100%" y2={y} stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="6 3" />
+              <text x="10" y={y - 4} fill="#fbbf24" fontSize="9" fontWeight="700">
+                ALERT ({al.condition.toUpperCase()}) {currencySymbol}{al.price.toFixed(2)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* User Drawings */}
+        {showDrawings && drawings.map((d) => {
           const p1 = d.points[0];
           const p2 = d.points[1];
           const c1 = p1 ? toCoords(p1) : null;
           const c2 = p2 ? toCoords(p2) : null;
-
           if (!c1) return null;
 
           if (d.type === 'horizontal_line') {
@@ -389,6 +688,12 @@ export const StockChart: React.FC<StockChartProps> = ({
                   {currencySymbol}{p1.price.toFixed(2)}
                 </text>
               </g>
+            );
+          }
+
+          if (d.type === 'vertical_line') {
+            return (
+              <line key={d.id} x1={c1.x} y1="0" x2={c1.x} y2="100%" stroke={d.color} strokeWidth={1.5} strokeDasharray="4 3" />
             );
           }
 
@@ -415,6 +720,17 @@ export const StockChart: React.FC<StockChartProps> = ({
             );
           }
 
+          if (d.type === 'text_note') {
+            return (
+              <g key={d.id}>
+                <rect x={c1.x - 4} y={c1.y - 14} width={(d.label?.length || 6) * 6.5 + 12} height={18} rx={4} fill="#1e293b" stroke="#475569" />
+                <text x={c1.x + 2} y={c1.y - 2} fill="#f8fafc" fontSize="10" fontWeight="600">
+                  {d.label || 'Note'}
+                </text>
+              </g>
+            );
+          }
+
           if (d.type === 'trendline' && c2) {
             return (
               <g key={d.id}>
@@ -425,23 +741,92 @@ export const StockChart: React.FC<StockChartProps> = ({
             );
           }
 
+          if (d.type === 'ray' && c2) {
+            const dx = c2.x - c1.x;
+            const dy = c2.y - c1.y;
+            const mult = dx !== 0 ? 1500 / Math.abs(dx) : 10;
+            return (
+              <g key={d.id}>
+                <line x1={c1.x} y1={c1.y} x2={c1.x + dx * mult} y2={c1.y + dy * mult} stroke={d.color} strokeWidth={2} />
+                <circle cx={c1.x} cy={c1.y} r={3} fill={d.color} />
+              </g>
+            );
+          }
+
+          if (d.type === 'channel' && c2) {
+            const offset = 36;
+            return (
+              <g key={d.id}>
+                <line x1={c1.x} y1={c1.y} x2={c2.x} y2={c2.y} stroke={d.color} strokeWidth={1.5} />
+                <line x1={c1.x} y1={c1.y + offset} x2={c2.x} y2={c2.y + offset} stroke={d.color} strokeWidth={1.5} strokeDasharray="4 3" />
+                <polygon
+                  points={`${c1.x},${c1.y} ${c2.x},${c2.y} ${c2.x},${c2.y + offset} ${c1.x},${c1.y + offset}`}
+                  fill={d.color}
+                  fillOpacity={0.1}
+                />
+              </g>
+            );
+          }
+
           if (d.type === 'rectangle' && c2) {
             const rx = Math.min(c1.x, c2.x);
             const ry = Math.min(c1.y, c2.y);
-            const rw = Math.abs(c2.x - c1.x);
-            const rh = Math.abs(c2.y - c1.y);
             return (
               <rect
                 key={d.id}
                 x={rx}
                 y={ry}
-                width={rw}
-                height={rh}
+                width={Math.abs(c2.x - c1.x)}
+                height={Math.abs(c2.y - c1.y)}
                 fill={d.color}
                 fillOpacity={0.12}
                 stroke={d.color}
                 strokeWidth={1.5}
               />
+            );
+          }
+
+          if (d.type === 'measure' && c2 && p2) {
+            const rx = Math.min(c1.x, c2.x);
+            const ry = Math.min(c1.y, c2.y);
+            const rw = Math.abs(c2.x - c1.x);
+            const rh = Math.abs(c2.y - c1.y);
+            const diff = p2.price - p1.price;
+            const pct = p1.price !== 0 ? (diff / p1.price) * 100 : 0;
+            return (
+              <g key={d.id}>
+                <rect x={rx} y={ry} width={rw} height={rh} fill="#38bdf8" fillOpacity={0.14} stroke="#38bdf8" strokeDasharray="3 2" />
+                <text x={rx + 4} y={ry - 4} fill="#e2e8f0" fontSize="10" fontWeight="700">
+                  {diff >= 0 ? '+' : ''}{diff.toFixed(2)} ({pct >= 0 ? '+' : ''}{pct.toFixed(2)}%)
+                </text>
+              </g>
+            );
+          }
+
+          if ((d.type === 'long_position' || d.type === 'short_position') && c2 && p2) {
+            const isLong = d.type === 'long_position';
+            const xLeft = Math.min(c1.x, c2.x);
+            const width = Math.max(40, Math.abs(c2.x - c1.x));
+            const entryPrice = p1.price;
+            const targetPrice = p2.price;
+            const reward = Math.abs(targetPrice - entryPrice);
+            const risk = reward * 0.5;
+            const slPrice = isLong ? entryPrice - risk : entryPrice + risk;
+            const slY = mainSeriesRef.current?.priceToCoordinate(slPrice) ?? c1.y + (isLong ? 30 : -30);
+
+            const profitTop = Math.min(c1.y, c2.y);
+            const profitH = Math.abs(c2.y - c1.y);
+            const lossTop = Math.min(c1.y, slY);
+            const lossH = Math.abs(slY - c1.y);
+
+            return (
+              <g key={d.id}>
+                <rect x={xLeft} y={profitTop} width={width} height={profitH} fill="#10b981" fillOpacity={0.2} stroke="#10b981" strokeWidth={1} />
+                <rect x={xLeft} y={lossTop} width={width} height={lossH} fill="#f43f5e" fillOpacity={0.2} stroke="#f43f5e" strokeWidth={1} />
+                <text x={xLeft + 4} y={c1.y - 4} fill="#f8fafc" fontSize="9" fontWeight="700">
+                  {isLong ? 'LONG' : 'SHORT'} · R:R 2.00
+                </text>
+              </g>
             );
           }
 
@@ -453,7 +838,7 @@ export const StockChart: React.FC<StockChartProps> = ({
               <g key={d.id}>
                 {FIB_LEVELS.map((lvl) => {
                   const lvlPrice = p1.price + priceDiff * lvl;
-                  const yCoord = candleSeriesRef.current?.priceToCoordinate(lvlPrice);
+                  const yCoord = mainSeriesRef.current?.priceToCoordinate(lvlPrice);
                   if (yCoord === null || yCoord === undefined) return null;
                   return (
                     <g key={lvl}>
@@ -487,11 +872,11 @@ export const StockChart: React.FC<StockChartProps> = ({
           const strokeColor = isFailed ? '#f43f5e' : isConfirmed ? '#10b981' : '#f59e0b';
           const dash = isConfirmed ? undefined : '5 4';
 
-          const hLowY = patternOverlay.handle?.low ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.handle.low) : null;
-          const resY = patternOverlay.breakout?.resistance ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.breakout.resistance) : null;
-          const entryY = patternOverlay.tradePlan?.entryPrice ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.entryPrice) : null;
-          const slY = patternOverlay.tradePlan?.stopLoss ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.stopLoss) : null;
-          const t1Y = patternOverlay.tradePlan?.target1 ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.target1) : null;
+          const hLowY = patternOverlay.handle?.low ? mainSeriesRef.current?.priceToCoordinate(patternOverlay.handle.low) : null;
+          const resY = patternOverlay.breakout?.resistance ? mainSeriesRef.current?.priceToCoordinate(patternOverlay.breakout.resistance) : null;
+          const entryY = patternOverlay.tradePlan?.entryPrice ? mainSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.entryPrice) : null;
+          const slY = patternOverlay.tradePlan?.stopLoss ? mainSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.stopLoss) : null;
+          const t1Y = patternOverlay.tradePlan?.target1 ? mainSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.target1) : null;
           const boPt = patternOverlay.breakout?.confirmed && patternOverlay.breakout.breakoutTime
             ? toCoords({ time: patternOverlay.breakout.breakoutTime, price: patternOverlay.tradePlan?.entryPrice || patternOverlay.breakout.resistance })
             : null;
