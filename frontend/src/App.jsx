@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
-import { TrendingUp, Settings, Layers, Zap, Activity, Triangle, Shield, Menu, X, LogOut, BoxSelect, BarChart2, Brain, BookOpen } from 'lucide-react';
+import { TrendingUp, Settings, Layers, Zap, Activity, Triangle, Shield, Menu, X, LogOut, BoxSelect, BarChart2, Brain, BookOpen, LineChart } from 'lucide-react';
 import Scanner from './pages/Scanner';
 import HeikinAshi from './pages/HeikinAshi';
 import BullishScanner from './pages/BullishScanner';
@@ -15,6 +15,8 @@ import CupHandleScanner from './pages/CupHandleScanner';
 import TradingPsychology from './pages/TradingPsychology';
 import Login from './pages/Login';
 import Academy from './pages/Academy';
+import { StockChartPage } from './components/StockChartPreview/StockChartPage';
+import { ChartPreviewProvider } from './context/ChartPreviewContext';
 
 const Sidebar = ({ onLogout }) => {
     const location = useLocation();
@@ -41,6 +43,9 @@ const Sidebar = ({ onLogout }) => {
 
                 <nav className="space-y-0.5 font-sans flex-1">
                     <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 px-2">Market Scanners</p>
+                    <Link to="/charts" className={getLinkClass('/charts')}>
+                        <LineChart className="w-4 h-4 shrink-0" /> <span>Chart Terminal</span>
+                    </Link>
                     <Link to="/indices" className={getLinkClass('/indices')}>
                         <BarChart2 className="w-4 h-4 shrink-0" /> <span>Indices Trend</span>
                     </Link>
@@ -120,6 +125,7 @@ const MobileNav = ({ onLogout }) => {
     ];
 
     const allItems = [
+        { path: '/charts', icon: LineChart, label: 'Chart Terminal', color: 'bg-sky-50 text-sky-600' },
         { path: '/box-scanner', icon: BoxSelect, label: 'Box Sniper', color: 'bg-indigo-50 text-indigo-600' },
         { path: '/cup-handle', icon: Activity, label: 'Cup Breakout', color: 'bg-fuchsia-50 text-fuchsia-600' },
         { path: '/indices', icon: BarChart2, label: 'Indices Trend', color: 'bg-amber-50 text-amber-600' },
@@ -234,33 +240,36 @@ function App() {
     }
 
     return (
-        <Router>
-            <div className="flex bg-[#f4f5f7] min-h-screen text-gray-900 font-sans selection:bg-indigo-100 selection:text-indigo-900">
-                <Sidebar onLogout={handleLogout} />
-                <div className="flex-1 w-full pb-16 lg:pb-0 overflow-x-hidden min-w-0">
-                    <main className="max-w-full">
-                        <Routes>
-                            <Route path="/" element={<BoxScanner />} />
-                            <Route path="/box-scanner" element={<BoxScanner />} />
-                            <Route path="/cup-handle" element={<CupHandleScanner />} />
-                            <Route path="/indices" element={<IndicesScanner />} />
-                            <Route path="/scanner" element={<Scanner />} />
-                            <Route path="/bullish" element={<BullishScanner />} />
-                            <Route path="/bearish" element={<BearishScanner />} />
-                            <Route path="/heikin-ashi" element={<HeikinAshi />} />
-                            <Route path="/third-wave" element={<ThirdWaveScanner />} />
-                            <Route path="/ending-diagonal" element={<EndingDiagonalScanner />} />
-                            <Route path="/triangle" element={<TriangleScanner />} />
-                            <Route path="/smm" element={<SMMScanner />} />
-                            <Route path="/mindset" element={<TradingPsychology />} />
-                            <Route path="/academy" element={<Academy />} />
-                            <Route path="*" element={<Navigate to="/" />} />
-                        </Routes>
-                    </main>
+        <ChartPreviewProvider>
+            <Router>
+                <div className="flex bg-[#f4f5f7] min-h-screen text-gray-900 font-sans selection:bg-indigo-100 selection:text-indigo-900">
+                    <Sidebar onLogout={handleLogout} />
+                    <div className="flex-1 w-full pb-16 lg:pb-0 overflow-x-hidden min-w-0">
+                        <main className="max-w-full">
+                            <Routes>
+                                <Route path="/" element={<BoxScanner />} />
+                                <Route path="/charts" element={<StockChartPage />} />
+                                <Route path="/box-scanner" element={<BoxScanner />} />
+                                <Route path="/cup-handle" element={<CupHandleScanner />} />
+                                <Route path="/indices" element={<IndicesScanner />} />
+                                <Route path="/scanner" element={<Scanner />} />
+                                <Route path="/bullish" element={<BullishScanner />} />
+                                <Route path="/bearish" element={<BearishScanner />} />
+                                <Route path="/heikin-ashi" element={<HeikinAshi />} />
+                                <Route path="/third-wave" element={<ThirdWaveScanner />} />
+                                <Route path="/ending-diagonal" element={<EndingDiagonalScanner />} />
+                                <Route path="/triangle" element={<TriangleScanner />} />
+                                <Route path="/smm" element={<SMMScanner />} />
+                                <Route path="/mindset" element={<TradingPsychology />} />
+                                <Route path="/academy" element={<Academy />} />
+                                <Route path="*" element={<Navigate to="/" />} />
+                            </Routes>
+                        </main>
+                    </div>
+                    <MobileNav onLogout={handleLogout} />
                 </div>
-                <MobileNav onLogout={handleLogout} />
-            </div>
-        </Router>
+            </Router>
+        </ChartPreviewProvider>
     );
 }
 

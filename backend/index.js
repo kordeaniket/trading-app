@@ -1,10 +1,40 @@
 import express from 'express';
 import cors from 'cors';
+import { searchMarketStocks, getMarketChartData } from './marketDataService.js';
 
 const app = express();
 app.use(cors());
 
 app.get('/api/health', (req, res) => res.json({ status: 'live', stocks: NIFTY_STOCKS.length }));
+
+app.get('/api/market/search', async (req, res) => {
+    try {
+        const q = req.query.q || '';
+        const market = req.query.market || 'ALL';
+        const results = await searchMarketStocks(q, market, NIFTY_STOCKS);
+        res.json({ status: 'success', count: results.length, data: results });
+    } catch (err) {
+        console.error('Market search error:', err);
+        res.status(500).json({ status: 'error', message: err.message || 'Search failed' });
+    }
+});
+
+app.get('/api/market/chart', async (req, res) => {
+    try {
+        const symbol = req.query.symbol;
+        const market = req.query.market || 'NSE';
+        const timeframe = req.query.timeframe || '1d';
+        if (!symbol) {
+            return res.status(400).json({ status: 'error', message: 'Query parameter "symbol" is required.' });
+        }
+        const payload = await getMarketChartData(symbol, market, timeframe);
+        res.json(payload);
+    } catch (err) {
+        console.error('Market chart error:', err);
+        const statusCode = err.message.includes('rate limit') ? 429 : 500;
+        res.status(statusCode).json({ status: 'error', message: err.message || 'Failed to load chart data' });
+    }
+});
 
 const NIFTY_STOCKS = [
     "TATASTEEL.NS", "JSWSTEEL.NS", "JINDALSTEL.NS", "SAIL.NS", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "INFY.NS", "SBIN.NS",

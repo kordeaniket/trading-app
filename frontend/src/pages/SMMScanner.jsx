@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { RefreshCw, Shield, AlertCircle, Activity, CheckCircle2, Clock, BarChart2 } from 'lucide-react';
+import { RefreshCw, Shield, AlertCircle, Activity, CheckCircle2, Clock, BarChart2, LineChart } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 export default function SMMScanner() {
+    const { openChart } = useChartPreview();
     const [setups, setSetups] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -90,7 +92,15 @@ export default function SMMScanner() {
                             <div key={idx} className="terminal-card p-3.5 flex flex-col gap-3">
                                 <div className="flex justify-between items-start">
                                     <div className="min-w-0 pr-2">
-                                        <h2 className="text-base font-bold text-gray-900 tracking-tight truncate uppercase">{stock.symbol}</h2>
+                                        <button
+                                            type="button"
+                                            onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                                            className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight truncate uppercase flex items-center gap-1 transition-colors"
+                                            title="Open Interactive Chart"
+                                        >
+                                            {stock.symbol}
+                                            <LineChart className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                        </button>
                                         <span className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded border inline-block ${stock.type === 'SMM_BULL_HAT' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                             {stock.type === 'SMM_BULL_HAT' ? 'Bull Rotation' : 'Bear Rotation'}
                                         </span>

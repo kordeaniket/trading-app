@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import {
     RefreshCw, Activity, Target, Waves, AlertCircle, BoxSelect,
-    ArrowUpRight, ArrowDownRight, ShieldCheck
+    ArrowUpRight, ArrowDownRight, ShieldCheck, LineChart
 } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 const safe = (val, decimals = 2, fallback = '--') => {
     if (val === undefined || val === null || isNaN(val)) return fallback;
@@ -11,6 +12,7 @@ const safe = (val, decimals = 2, fallback = '--') => {
 };
 
 export default function BoxScanner() {
+    const { openChart } = useChartPreview();
     const [setups, setSetups] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -180,7 +182,15 @@ export default function BoxScanner() {
                                         <div className="flex justify-between items-start">
                                             <div>
                                                 <div className="flex items-center gap-1.5">
-                                                    <h2 className="text-base font-bold text-gray-900 tracking-tight">{setup.symbol}</h2>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openChart(setup.symbol, 'NSE', timeframe)}
+                                                        className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight flex items-center gap-1 transition-colors"
+                                                        title="Open Interactive Chart"
+                                                    >
+                                                        {setup.symbol}
+                                                        <LineChart className="w-3.5 h-3.5 text-indigo-500" />
+                                                    </button>
                                                     {bull
                                                         ? <ArrowUpRight className="text-emerald-600 w-4 h-4" />
                                                         : <ArrowDownRight className="text-rose-600 w-4 h-4" />

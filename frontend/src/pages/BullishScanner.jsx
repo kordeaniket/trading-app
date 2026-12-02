@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { RefreshCw, Activity, BarChart2, Zap, Waves, Info, AlertCircle } from 'lucide-react';
+import { RefreshCw, Activity, BarChart2, Zap, Waves, Info, AlertCircle, LineChart } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 export default function BullishScanner() {
+    const { openChart } = useChartPreview();
     const [setups, setSetups] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -104,7 +106,15 @@ export default function BullishScanner() {
                                 <div className="flex justify-between items-start">
                                     <div className="min-w-0 pr-2">
                                         <div className="flex items-center gap-1.5">
-                                            <h2 className="text-base font-bold text-gray-900 tracking-tight truncate uppercase">{stock.symbol}</h2>
+                                            <button
+                                                type="button"
+                                                onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                                                className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight truncate uppercase flex items-center gap-1 transition-colors"
+                                                title="Open Interactive Chart"
+                                            >
+                                                {stock.symbol}
+                                                <LineChart className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                            </button>
                                             {stock.score >= 9 && (
                                                 <span className="bg-emerald-600 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase">Verified</span>
                                             )}

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { RefreshCw, TrendingUp, Activity, Crosshair, Clock, Info, AlertCircle } from 'lucide-react';
+import { RefreshCw, TrendingUp, Activity, Crosshair, Clock, Info, AlertCircle, LineChart } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 export default function HeikinAshi() {
+    const { openChart } = useChartPreview();
     const [setups, setSetups] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -98,7 +100,15 @@ export default function HeikinAshi() {
                             <div key={idx} className={`terminal-card p-3.5 flex flex-col gap-3 ${stock.trend === 'BULLISH' ? 'border-emerald-200/70' : 'border-rose-200/70'}`}>
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <h2 className="text-base font-bold text-gray-900 tracking-tight">{stock.symbol}</h2>
+                                        <button
+                                            type="button"
+                                            onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                                            className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight flex items-center gap-1 transition-colors"
+                                            title="Open Interactive Chart"
+                                        >
+                                            {stock.symbol}
+                                            <LineChart className="w-3.5 h-3.5 text-indigo-500" />
+                                        </button>
                                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded mt-1 inline-block border ${stock.trend === 'BULLISH' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                             {stock.trend}
                                         </span>

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, Activity, Filter, RefreshCw } from 'lucide-react';
+import { TrendingUp, Activity, Filter, RefreshCw, LineChart } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 const CupHandleScanner = () => {
+    const { openChart } = useChartPreview();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [timeframe, setTimeframe] = useState('1d');
@@ -94,7 +96,15 @@ const CupHandleScanner = () => {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <div className="flex items-center gap-1.5">
-                                        <h3 className="text-base font-bold text-gray-900 tracking-tight">{stock.symbol}</h3>
+                                        <button
+                                            type="button"
+                                            onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                                            className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight flex items-center gap-1 transition-colors"
+                                            title="Open Interactive Chart"
+                                        >
+                                            {stock.symbol}
+                                            <LineChart className="w-3.5 h-3.5 text-indigo-500" />
+                                        </button>
                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                             Active
                                         </span>

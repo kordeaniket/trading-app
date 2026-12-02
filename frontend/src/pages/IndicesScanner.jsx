@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Target, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Target, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, LineChart } from 'lucide-react';
+import { useChartPreview } from '../context/ChartPreviewContext';
 
 const StatCard = ({ title, value, subtext, icon: Icon, trend }) => (
     <div className="terminal-card p-3 flex items-center justify-between gap-3">
@@ -24,6 +25,7 @@ const StatCard = ({ title, value, subtext, icon: Icon, trend }) => (
 );
 
 const SectorStockDetails = ({ sector }) => {
+    const { openChart } = useChartPreview();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -63,9 +65,17 @@ const SectorStockDetails = ({ sector }) => {
             </h4>
             <div className="space-y-1.5">
                 {stocks.map(stock => (
-                    <div key={stock.symbol} className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-gray-200/70">
+                    <div
+                        key={stock.symbol}
+                        onClick={() => openChart(stock.symbol, 'NSE', '1d')}
+                        className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-gray-200/70 hover:border-indigo-300 cursor-pointer transition-colors"
+                        title="Open Interactive Chart"
+                    >
                         <div>
-                            <p className="font-semibold text-gray-900 text-xs">{stock.symbol}</p>
+                            <p className="font-semibold text-gray-900 text-xs flex items-center gap-1">
+                                {stock.symbol}
+                                <LineChart className="w-3 h-3 text-indigo-500" />
+                            </p>
                             <p className="text-[10px] text-gray-400 tabular-nums">₹{stock.price}</p>
                         </div>
                         <div className="text-right tabular-nums">
