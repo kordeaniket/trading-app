@@ -13,7 +13,7 @@ import {
 import { INDICATOR_CONFIGS } from '../../services/indicatorService';
 import type { OHLCVCandle } from '../../types/market.types';
 import type { CalculatedIndicators, IndicatorId } from '../../types/indicator.types';
-import type { ChartDrawing, ChartPoint, ChartViewportAction, DrawingToolType } from '../../types/chart.types';
+import type { ChartDrawing, ChartPoint, ChartViewportAction, DrawingToolType, PatternOverlayData } from '../../types/chart.types';
 
 interface StockChartProps {
   candles: OHLCVCandle[];
@@ -22,6 +22,7 @@ interface StockChartProps {
   activeTool: DrawingToolType;
   drawings: ChartDrawing[];
   viewportAction: ChartViewportAction | null;
+  patternOverlay?: PatternOverlayData | null;
   currency?: string;
   height?: number;
   onAddDrawing: (drawing: ChartDrawing) => void;
@@ -44,6 +45,7 @@ export const StockChart: React.FC<StockChartProps> = ({
   activeTool,
   drawings,
   viewportAction,
+  patternOverlay,
   currency = 'INR',
   height = 440,
   onAddDrawing
@@ -472,6 +474,82 @@ export const StockChart: React.FC<StockChartProps> = ({
         {pendingPoint && (() => {
           const c = toCoords(pendingPoint);
           return c ? <circle cx={c.x} cy={c.y} r={4} fill="#6366f1" stroke="#fff" strokeWidth={1.5} /> : null;
+        })()}
+
+        {/* Cup & Handle Pattern Visualization Overlay */}
+        {patternOverlay?.cup && (() => {
+          const cup = patternOverlay.cup;
+          const lPt = toCoords({ time: cup.leftRimTime, price: cup.leftRimPrice });
+          const bPt = toCoords({ time: cup.bottomTime, price: cup.bottomPrice });
+          const rPt = toCoords({ time: cup.rightRimTime, price: cup.rightRimPrice });
+          const isFailed = patternOverlay.status === 'Failed Breakout' || patternOverlay.status === 'Invalidated Pattern';
+          const isConfirmed = patternOverlay.status === 'Breakout Confirmed' || patternOverlay.status === 'Breakout Retest';
+          const strokeColor = isFailed ? '#f43f5e' : isConfirmed ? '#10b981' : '#f59e0b';
+          const dash = isConfirmed ? undefined : '5 4';
+
+          const hLowY = patternOverlay.handle?.low ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.handle.low) : null;
+          const resY = patternOverlay.breakout?.resistance ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.breakout.resistance) : null;
+          const entryY = patternOverlay.tradePlan?.entryPrice ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.entryPrice) : null;
+          const slY = patternOverlay.tradePlan?.stopLoss ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.stopLoss) : null;
+          const t1Y = patternOverlay.tradePlan?.target1 ? candleSeriesRef.current?.priceToCoordinate(patternOverlay.tradePlan.target1) : null;
+          const boPt = patternOverlay.breakout?.confirmed && patternOverlay.breakout.breakoutTime
+            ? toCoords({ time: patternOverlay.breakout.breakoutTime, price: patternOverlay.tradePlan?.entryPrice || patternOverlay.breakout.resistance })
+            : null;
+
+          return (
+            <g>
+              {lPt && bPt && rPt && (
+                <>
+                  <path
+                    d={`M ${lPt.x} ${lPt.y} Q ${bPt.x} ${bPt.y + 18} ${rPt.x} ${rPt.y}`}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={2}
+                    strokeDasharray={dash}
+                  />
+                  <circle cx={lPt.x} cy={lPt.y} r={4} fill="#38bdf8" stroke="#fff" strokeWidth={1} />
+                  <text x={lPt.x} y={lPt.y - 7} fill="#38bdf8" fontSize="9" fontWeight="700" textAnchor="middle">L-Rim</text>
+                  <circle cx={bPt.x} cy={bPt.y} r={4} fill="#eab308" stroke="#fff" strokeWidth={1} />
+                  <text x={bPt.x} y={bPt.y + 13} fill="#eab308" fontSize="9" fontWeight="700" textAnchor="middle">Bottom</text>
+                  <circle cx={rPt.x} cy={rPt.y} r={4} fill="#38bdf8" stroke="#fff" strokeWidth={1} />
+                  <text x={rPt.x} y={rPt.y - 7} fill="#38bdf8" fontSize="9" fontWeight="700" textAnchor="middle">R-Rim</text>
+                </>
+              )}
+
+              {resY !== null && resY !== undefined && (
+                <>
+                  <line x1="0" y1={resY} x2="100%" y2={resY} stroke="#38bdf8" strokeWidth={1.5} strokeDasharray="4 3" />
+                  <text x="10" y={resY - 4} fill="#38bdf8" fontSize="9" fontWeight="700">Res {currencySymbol}{patternOverlay.breakout?.resistance}</text>
+                </>
+              )}
+
+              {hLowY !== null && hLowY !== undefined && patternOverlay.handle && patternOverlay.handle.duration > 0 && (
+                <>
+                  <line x1="0" y1={hLowY} x2="100%" y2={hLowY} stroke="#f59e0b" strokeWidth={1} strokeDasharray="3 3" />
+                  <text x="10" y={hLowY + 10} fill="#f59e0b" fontSize="9" fontWeight="600">Handle Low {currencySymbol}{patternOverlay.handle.low}</text>
+                </>
+              )}
+
+              {entryY !== null && entryY !== undefined && (
+                <line x1="65%" y1={entryY} x2="100%" y2={entryY} stroke="#10b981" strokeWidth={1.5} />
+              )}
+              {slY !== null && slY !== undefined && (
+                <>
+                  <line x1="65%" y1={slY} x2="100%" y2={slY} stroke="#f43f5e" strokeWidth={1.5} strokeDasharray="3 2" />
+                  <text x="66%" y={slY + 10} fill="#f43f5e" fontSize="9" fontWeight="700">SL {currencySymbol}{patternOverlay.tradePlan?.stopLoss}</text>
+                </>
+              )}
+              {t1Y !== null && t1Y !== undefined && (
+                <>
+                  <line x1="65%" y1={t1Y} x2="100%" y2={t1Y} stroke="#22c55e" strokeWidth={1.5} strokeDasharray="3 2" />
+                  <text x="66%" y={t1Y - 4} fill="#22c55e" fontSize="9" fontWeight="700">T1 {currencySymbol}{patternOverlay.tradePlan?.target1}</text>
+                </>
+              )}
+              {boPt && (
+                <circle cx={boPt.x} cy={boPt.y} r={6} fill="#10b981" stroke="#fff" strokeWidth={2} />
+              )}
+            </g>
+          );
         })()}
       </svg>
     </div>

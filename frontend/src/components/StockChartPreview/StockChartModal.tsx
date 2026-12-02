@@ -11,13 +11,14 @@ import { calculateAllIndicators } from '../../services/indicatorService';
 import { getDrawings, saveDrawings, isInWatchlist, toggleWatchlistItem } from '../../services/chartService';
 import type { ChartTimeframe, MarketChartResponse, MarketCode } from '../../types/market.types';
 import type { IndicatorId } from '../../types/indicator.types';
-import type { ChartDrawing, ChartViewportAction, DrawingToolType } from '../../types/chart.types';
+import type { ChartDrawing, ChartViewportAction, DrawingToolType, PatternOverlayData } from '../../types/chart.types';
 
 interface StockChartModalProps {
   isOpen: boolean;
   initialSymbol: string;
   initialMarket?: MarketCode;
   initialTimeframe?: ChartTimeframe;
+  patternOverlay?: PatternOverlayData | null;
   onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
   initialSymbol,
   initialMarket = 'NSE',
   initialTimeframe = '1d',
+  patternOverlay = null,
   onClose
 }) => {
   const [symbol, setSymbol] = useState(initialSymbol);
@@ -205,6 +207,7 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
                   activeTool={activeTool}
                   drawings={drawings}
                   viewportAction={viewportAction}
+                  patternOverlay={patternOverlay}
                   currency={chartData.currency}
                   height={400}
                   onAddDrawing={handleAddDrawing}
@@ -215,6 +218,55 @@ export const StockChartModal: React.FC<StockChartModalProps> = ({
               </>
             )}
           </div>
+
+          {patternOverlay && (
+            <aside className="w-64 bg-[#0f1624] border-l border-slate-800 p-3 text-slate-200 overflow-y-auto shrink-0 space-y-3 hidden lg:block">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Pattern Analysis</span>
+                  <span className="text-xs font-bold text-white tabular-nums">{patternOverlay.qualityScore}/100</span>
+                </div>
+                <p className="text-xs font-bold text-white mt-1">{patternOverlay.status}</p>
+                <p className="text-[10px] text-slate-400">Tier: {patternOverlay.classification}</p>
+              </div>
+
+              {patternOverlay.tradePlan && (
+                <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px] tabular-nums">
+                  <div className="flex justify-between"><span className="text-slate-400">Entry</span><span className="text-emerald-400 font-semibold">{patternOverlay.tradePlan.entryPrice}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">Stop Loss</span><span className="text-rose-400 font-semibold">{patternOverlay.tradePlan.stopLoss}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">Target 1</span><span className="text-emerald-300 font-semibold">{patternOverlay.tradePlan.target1}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">Target 2</span><span className="text-emerald-300 font-semibold">{patternOverlay.tradePlan.target2}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-400">R:R</span><span className="text-amber-300 font-semibold">{patternOverlay.tradePlan.rewardRiskRatio}:1</span></div>
+                </div>
+              )}
+
+              {patternOverlay.scoreBreakdown && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Score Breakdown</p>
+                  {patternOverlay.scoreBreakdown.map((item) => (
+                    <div key={item.component} className="bg-slate-900/60 border border-slate-800/80 rounded p-1.5">
+                      <div className="flex justify-between text-[10px] font-semibold">
+                        <span className="text-slate-200">{item.component}</span>
+                        <span className="text-indigo-300 tabular-nums">{item.score}/{item.max}</span>
+                      </div>
+                      <p className="text-[9px] text-slate-400 mt-0.5">{item.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {patternOverlay.rejectionReasons && patternOverlay.rejectionReasons.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400">Warnings / Rejections</p>
+                  {patternOverlay.rejectionReasons.map((r, i) => (
+                    <p key={i} className="text-[10px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded p-1.5">
+                      {r}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </aside>
+          )}
         </div>
       </div>
     </div>

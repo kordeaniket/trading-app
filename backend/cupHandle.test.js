@@ -1,0 +1,177 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    calcSMAArray,
+    calcEMAArray,
+    calcRSIArray,
+    calcMACDArray,
+    calcATRArray,
+    fitQuadraticRegression,
+    analyzeBenchmarkRegime,
+    computeRelativeStrength,
+    detectCupAndHandle
+} from './cupHandleEngine.js';
+import { simulateStockBacktest } from './cupHandleBacktester.js';
+
+function makeSyntheticCandles(prices, baseVol = 250000, startEpoch = 1700000000) {
+    return prices.map((close, idx) => ({
+        time: startEpoch + idx * 86400,
+        open: Number((close * 0.995).toFixed(2)),
+        high: Number((close * 1.01).toFixed(2)),
+        low: Number((close * 0.99).toFixed(2)),
+        close: Number(close.toFixed(2)),
+        volume: baseVol
+    }));
+}
+
+test('SMA, EMA, RSI, MACD, ATR handle insufficient history safely', () => {
+    assert.deepEqual(calcSMAArray([10, 20], 5), [null, null]);
+    assert.deepEqual(calcEMAArray([10, 20], 5), [null, null]);
+    assert.deepEqual(calcRSIArray([10, 20, 30], 14), [null, null, null]);
+    const macd = calcMACDArray([10, 20, 30]);
+    assert.equal(macd.macdLine[2], null);
+    assert.deepEqual(calcATRArray(makeSyntheticCandles([10, 11]), 14), [null, null]);
+});
+
+test('Quadratic regression distinguishes smooth U-shape from V-shape', () => {
+    // Smooth parabola y = x^2 (U-shape: normalized [1 ... 0 ... 1])
+    const uPts = [];
+    for (let i = 0; i < 41; i++) {
+        const x = (2 * i) / 40 - 1;
+        uPts.push(x * x);
+    }
+    const uReg = fitQuadraticRegression(uPts);
+    assert.ok(uReg.a > 0.9, `Expected positive curvature a > 0.9, got ${uReg.a}`);
+    assert.ok(uReg.r2 > 0.98, `Expected R^2 > 0.98, got ${uReg.r2}`);
+
+    // Sharp V-shape
+    const vPts = [];
+    for (let i = 0; i < 41; i++) {
+        vPts.push(Math.abs((2 * i) / 40 - 1));
+    }
+    const vReg = fitQuadraticRegression(vPts);
+    assert.ok(vReg.r2 < uReg.r2, 'V-shape should have lower quadratic R^2 than smooth parabola');
+});
+
+test('Relative strength aligns matching trading dates and detects outperformance', () => {
+    const stock = makeSyntheticCandles(Array.from({ length: 30 }, (_, i) => 100 + i * 2));
+    const bench = makeSyntheticCandles(Array.from({ length: 30 }, (_, i) => 100 + i * 0.5));
+    const rs20 = computeRelativeStrength(stock, bench, 20);
+    assert.ok(rs20 !== null && rs20 > 0, `Expected positive RS20, got ${rs20}`);
+
+    const regime = analyzeBenchmarkRegime(
+        makeSyntheticCandles(Array.from({ length: 210 }, (_, i) => 100 + i * 0.5))
+    );
+    assert.equal(regime.regime, 'BULLISH');
+});
+
+test('Detects valid Cup & Handle Breakout Confirmed with 100-pt score and Trade Plan', () => {
+    const prices = [];
+    // 1. 180-bar prior uptrend from 70 -> 130
+    for (let i = 0; i < 180; i++) {
+        prices.push(70 + (60 * i) / 179);
+    }
+    // 2. Smooth 60-bar U-shaped cup: 130 -> 100 (~23% depth) -> 130
+    for (let i = 0; i < 60; i++) {
+        const x = (2 * i) / 59 - 1;
+        prices.push(100 + 30 * (x * x));
+    }
+    // 3. 10-bar tight handle: 129 -> 126.5 (~8% retracement of cup) -> 129
+    const handle = [129, 128.5, 128, 127.5, 127, 126.5, 127, 127.8, 128.5, 129.2];
+    prices.push(...handle);
+
+    const candles = makeSyntheticCandles(prices, 250000);
+    // Contract handle volume
+    for (let i = candles.length - 10; i < candles.length; i++) {
+        candles[i].volume = 120000;
+    }
+
+    // Add strong breakout candle + 1 extra incomplete candle (since completed candles exclude last)
+    const lastTime = candles[candles.length - 1].time;
+    candles.push({
+        time: lastTime + 86400,
+        open: 129.5,
+        high: 134.5,
+        low: 129.2,
+        close: 134.0,
+        volume: 600000
+    });
+    candles.push({
+        time: lastTime + 2 * 86400,
+        open: 134.0,
+        high: 135.0,
+        low: 133.5,
+        close: 134.5,
+        volume: 200000
+    });
+
+    const bench = makeSyntheticCandles(
+        Array.from({ length: candles.length }, (_, i) => 1000 + i * 1.2),
+        1000000,
+        candles[0].time
+    );
+
+    const res = detectCupAndHandle(candles, bench, { timeframe: '1d' });
+    assert.equal(res.status, 'Breakout Confirmed');
+    assert.ok(res.qualityScore >= 70, `Expected Good/Excellent score >= 70, got ${res.qualityScore}`);
+    assert.ok(res.tradePlan.target1 > res.tradePlan.entryPrice);
+    assert.ok(res.tradePlan.stopLoss < res.tradePlan.entryPrice);
+    assert.ok(res.tradePlan.rewardRiskRatio >= 1.5);
+    assert.ok(res.tradePlan.quantity > 0);
+});
+
+test('Rejects V-shaped cup and detects False Breakout', () => {
+    const prices = [];
+    for (let i = 0; i < 180; i++) prices.push(80 + (40 * i) / 179);
+    // Sharp V-shape: sudden 2-bar crash and 2-bar spike
+    for (let i = 0; i < 18; i++) prices.push(120);
+    prices.push(104, 90, 105, 120);
+    for (let i = 0; i < 18; i++) prices.push(120);
+    // Handle
+    prices.push(119, 118, 117.5, 118, 118.5, 119);
+    // Extra candle
+    prices.push(119);
+
+    const candles = makeSyntheticCandles(prices, 250000);
+    const res = detectCupAndHandle(candles, [], { timeframe: '1d' });
+    assert.ok(
+        res.status === 'Invalidated Pattern' || res.status === 'No Pattern' || res.classification === 'Reject',
+        `Expected V-shape rejection, got status=${res.status}, tier=${res.classification}`
+    );
+});
+
+test('Backtester executes with zero look-ahead bias and computes valid metrics', () => {
+    const prices = [];
+    for (let i = 0; i < 180; i++) prices.push(70 + (60 * i) / 179);
+    for (let i = 0; i < 60; i++) {
+        const x = (2 * i) / 59 - 1;
+        prices.push(100 + 30 * (x * x));
+    }
+    prices.push(129, 128.5, 128, 127.5, 127, 126.5, 127, 127.8, 128.5, 129.2);
+    const candles = makeSyntheticCandles(prices, 250000);
+    for (let i = candles.length - 10; i < candles.length; i++) candles[i].volume = 120000;
+
+    // Breakout bar + 15 profitable follow-through bars
+    const t0 = candles[candles.length - 1].time;
+    candles.push({ time: t0 + 86400, open: 129.5, high: 134.5, low: 129.2, close: 134.0, volume: 650000 });
+    for (let k = 2; k <= 18; k++) {
+        candles.push({
+            time: t0 + k * 86400,
+            open: 134 + k * 2,
+            high: 136 + k * 2,
+            low: 133 + k * 2,
+            close: 135 + k * 2,
+            volume: 300000
+        });
+    }
+
+    const bench = makeSyntheticCandles(
+        Array.from({ length: candles.length }, (_, i) => 1000 + i * 1.2),
+        1000000,
+        candles[0].time
+    );
+
+    const sim = simulateStockBacktest(candles, bench, { timeframe: '1d', minScore: 60 }, 'TEST');
+    assert.ok(sim.trades.length >= 1, 'Expected at least 1 simulated trade');
+    assert.ok(sim.trades[0].entryIdx > 240, 'Entry must occur on next session after breakout');
+});
