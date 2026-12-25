@@ -261,7 +261,7 @@ const IndicesScanner = () => {
                                     <th className="py-2.5 px-3.5">Index</th>
                                     <th className="py-2.5 px-3.5">Status / {tfLabel} Alpha</th>
                                     <th className="py-2.5 px-3.5">EMA Trend</th>
-                                    {/* <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th> */}
+                                    <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th>
                                     <th className="py-2.5 px-3.5 text-right">1D / 1W / 1M</th>
                                     <th className="py-2.5 px-3.5 text-right">Price</th>
                                 </tr>
@@ -281,7 +281,14 @@ const IndicesScanner = () => {
                                                             {expandedSector === idx.symbol ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                                                         </div>
                                                         <div>
-                                                            <h3 className="font-semibold text-xs text-gray-900">{idx.name}</h3>
+                                                            <h3 className="font-semibold text-xs text-gray-900 flex items-center gap-1.5">
+                                                                {idx.name}
+                                                                {idx.isBasket && (
+                                                                    <span className="px-1.5 py-0.2 bg-indigo-50 text-indigo-600 border border-indigo-200 rounded text-[9px] font-semibold">
+                                                                        Basket
+                                                                    </span>
+                                                                )}
+                                                            </h3>
                                                             <p className="text-[10px] text-gray-400">{idx.symbol}</p>
                                                         </div>
                                                     </div>
@@ -306,10 +313,10 @@ const IndicesScanner = () => {
                                                     <p className="text-[10px] text-gray-400 mt-0.5">{idx.emaAlignment}</p>
                                                 </td>
 
-                                                {/* <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
+                                                <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
                                                     <div>20: <strong className="text-gray-900">{idx.ema20 ?? '--'}</strong> · 50: <strong className="text-gray-900">{idx.ema50 ?? '--'}</strong></div>
                                                     <div className="text-[10px] text-gray-400">200: {idx.ema200 ?? '--'}</div>
-                                                </td> */}
+                                                </td>
 
                                                 <td className="py-2.5 px-3.5 text-right text-[11px]">
                                                     <span className={idx.perf_1d >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
@@ -326,7 +333,9 @@ const IndicesScanner = () => {
                                                 </td>
 
                                                 <td className="py-2.5 px-3.5 text-right">
-                                                    <div className="font-bold text-xs text-gray-900">₹{idx.price}</div>
+                                                    <div className="font-bold text-xs text-gray-900">
+                                                        {idx.currency === 'USD' ? '$' : '₹'}{idx.price}
+                                                    </div>
                                                 </td>
                                             </tr>
                                             {expandedSector === idx.symbol && (

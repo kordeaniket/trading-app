@@ -2307,7 +2307,7 @@ const fetchYahooData = async (symbol, interval) => {
 
     const promise = (async () => {
         try {
-            let range = '1y';           // 1d  → ~252 candles
+            let range = '2y';           // 1d  → ~496 candles (sufficient for 200 EMA)
             if (interval === '5m') range = '5d';    // 5m  → ~375 candles
             if (interval === '15m') range = '1mo';  // 15m → ~500 candles
             if (interval === '30m') range = '1mo';  // 30m → ~250 candles
@@ -2417,15 +2417,15 @@ const SECTOR_CONSTITUENTS = {
     '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "BSOFT.NS"],
     '^CNXPHARMA': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "LUPIN.NS", "AUROPHARMA.NS", "TORNTPHARM.NS", "ZYDUSLIFE.NS", "BIOCON.NS", "GLENMARK.NS", "ALKEM.NS"],
     'SEC_HEALTHCARE': ["APOLLOHOSP.NS", "MAXHEALTH.NS", "FORTIS.NS", "MEDANTA.NS", "NH.NS", "LALPATHLAB.NS", "METROPOLIS.NS", "ASTERDM.NS", "KIMS.NS", "POLYMED.NS"],
-    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS"],
-    'SEC_AUTO_ANC': ["MOTHERSON.NS", "BOSCHLTD.NS", "BHARATFORG.NS", "BALKRISIND.NS", "MRF.NS", "APOLLOTYRE.NS", "CEATLTD.NS", "EXIDEIND.NS", "AMARAJABAT.NS", "ENDURANCE.NS", "SONACOMS.NS", "TIINDIA.NS"],
+    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS"],
+    'SEC_AUTO_ANC': ["MOTHERSON.NS", "BOSCHLTD.NS", "BHARATFORG.NS", "BALKRISIND.NS", "MRF.NS", "APOLLOTYRE.NS", "CEATLTD.NS", "EXIDEIND.NS", "ARE&M.NS", "ENDURANCE.NS", "SONACOMS.NS", "TIINDIA.NS"],
     'SEC_OIL_GAS': ["RELIANCE.NS", "ONGC.NS", "BPCL.NS", "IOC.NS", "HINDPETRO.NS", "GAIL.NS", "OIL.NS", "IGL.NS", "MGL.NS", "GUJGASLTD.NS", "PETRONET.NS"],
     '^CNXENERGY': ["RELIANCE.NS", "ONGC.NS", "NTPC.NS", "POWERGRID.NS", "BPCL.NS", "IOC.NS", "GAIL.NS", "TATAPOWER.NS", "ADANIGREEN.NS", "TORNTPOWER.NS"],
     '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "NATIONALUM.NS", "VEDL.NS", "APLAPOLLO.NS", "RATNAMANI.NS"],
     'SEC_MINING': ["COALINDIA.NS", "NMDC.NS", "HINDCOPPER.NS", "HINDZINC.NS", "VEDL.NS", "MOIL.NS", "GMDC.NS"],
     '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "UNITDSPR.NS", "PGHH.NS"],
     'SEC_CONS_DUR': ["TITAN.NS", "HAVELLS.NS", "VOLTAS.NS", "BLUESTARCO.NS", "DIXON.NS", "CROMPTON.NS", "WHIRLPOOL.NS", "VGUARD.NS", "BATAINDIA.NS", "RELAXO.NS", "SYMPHONY.NS"],
-    'SEC_CONS_SRV': ["TRENT.NS", "ZOMATO.NS", "DMART.NS", "JUBLFOOD.NS", "DEVYANI.NS", "NYKAA.NS", "INDIAMART.NS", "IRCTC.NS", "SHOPERSTOP.NS", "SAPPHIRE.NS"],
+    'SEC_CONS_SRV': ["TRENT.NS", "ETERNAL.NS", "DMART.NS", "JUBLFOOD.NS", "DEVYANI.NS", "NYKAA.NS", "INDIAMART.NS", "IRCTC.NS", "SHOPERSTOP.NS", "SAPPHIRE.NS"],
     'SEC_CAP_GOODS': ["LT.NS", "SIEMENS.NS", "ABB.NS", "CGPOWER.NS", "CUMMINSIND.NS", "BHEL.NS", "THERMAX.NS", "ELGIEQUIP.NS", "TRITURBINE.NS", "AIAENG.NS"],
     '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "ADANIPORTS.NS", "IRB.NS", "KNRCON.NS", "RVNL.NS"],
     'SEC_CEMENT': ["ULTRACEMCO.NS", "AMBUJACEM.NS", "SHREECEM.NS", "ACC.NS", "DALBHARAT.NS", "RAMCOCEM.NS", "JKCEMENT.NS", "INDIACEM.NS", "BIRLACORPN.NS"],
@@ -2438,13 +2438,13 @@ const SECTOR_CONSTITUENTS = {
     'SEC_AVIATION': ["INDIGO.NS", "SPICEJET.NS", "GMRAIRPORT.NS", "ADANIENT.NS"],
     'SEC_LOGISTICS': ["CONCOR.NS", "DELHIVERY.NS", "BLUEDART.NS", "GESHIP.NS", "SCI.NS", "TCI.NS", "MAHLOG.NS", "RVNL.NS", "IRFC.NS", "GPPL.NS"],
     'SEC_TOURISM': ["INDHOTEL.NS", "EIHOTEL.NS", "CHALET.NS", "LEMONTREE.NS", "IRCTC.NS", "EASEMYTRIP.NS", "THOMASCOOK.NS", "WONDERLA.NS"],
-    '^CNXMEDIA': ["ZEEL.NS", "SUNTV.NS", "PVRINOX.NS", "NAZARA.NS", "TV18BRDCST.NS", "NETWORK18.NS", "SAREGAMA.NS", "TIPSINDLTD.NS"],
+    '^CNXMEDIA': ["ZEEL.NS", "SUNTV.NS", "PVRINOX.NS", "NAZARA.NS", "NETWORK18.NS", "SAREGAMA.NS", "TIPSINDLTD.NS"],
     'SEC_PAPER_PKG': ["JKPAPER.NS", "WESTCOAST.NS", "TNPL.NS", "UFLEX.NS", "EPL.NS", "TCPLPACK.NS", "HUHTAMAKI.NS"],
     'SEC_AGRI': ["ESCORTS.NS", "M&M.NS", "VSTTILLERS.NS", "KAVERI.NS", "BAYERCROP.NS", "RALLIS.NS", "AVANTIFEED.NS", "GODREJAGRO.NS"],
     'SEC_FOOD_PROC': ["BRITANNIA.NS", "NESTLEIND.NS", "TATACONSUM.NS", "PATANJALI.NS", "BALRAMCHIN.NS", "EIDPARRY.NS", "TRIVENI.NS", "HATSUN.NS", "HERITGFOOD.NS", "KRBL.NS"],
     'SEC_ELEC_EQUIP': ["POLYCAB.NS", "KEI.NS", "HAVELLS.NS", "FINCABLES.NS", "APARINDS.NS", "TRIL.NS", "VOLTAMP.NS", "BHEL.NS", "SIEMENS.NS"],
     'SEC_IND_MFG': ["SIEMENS.NS", "ABB.NS", "CUMMINSIND.NS", "TIMKEN.NS", "SKFINDIA.NS", "SCHAEFFLER.NS", "THERMAX.NS", "CRAFTSMAN.NS", "CARBORUNIV.NS", "GRINDWELL.NS"],
-    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "TATAMOTORS.NS"],
+    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "BAJAJ-AUTO.NS"],
     '^CNXPSE': ["NTPC.NS", "ONGC.NS", "COALINDIA.NS", "POWERGRID.NS", "BEL.NS", "HAL.NS", "PFC.NS", "RECLTD.NS", "BPCL.NS", "GAIL.NS", "BHEL.NS", "IRFC.NS"],
     '^NSEMDCP50': ["PERSISTENT.NS", "COFORGE.NS", "MPHASIS.NS", "DIXON.NS", "POLYCAB.NS", "CUMMINSIND.NS", "FEDERALBNK.NS", "AUBANK.NS", "LUPIN.NS", "ASHOKLEY.NS", "VOLTAS.NS", "JUBLFOOD.NS"],
     '^CNXSC': ["CDSL.NS", "BSE.NS", "MCX.NS", "KPITTECH.NS", "CYIENT.NS", "KEI.NS", "APARINDS.NS", "JBMA.NS", "GRANULES.NS", "LAURUSLABS.NS", "CASTROLIND.NS", "RADICO.NS"],
@@ -2456,37 +2456,72 @@ async function fetchSectorQuotes(idxObj, timeframe) {
     if (!idxObj.isBasket) {
         const direct = await fetchYahooData(idxObj.symbol, timeframe);
         if (direct && direct.length >= 20) {
-            return direct;
+            return { quotes: direct, isBasket: false };
         }
     }
-    // Equal-weighted basket index (base 1000) built from top 5 real NSE constituents
-    const constituents = (SECTOR_CONSTITUENTS[idxObj.symbol] || []).slice(0, 5);
-    if (constituents.length === 0) return [];
+    // Equal-weighted basket index (base 1000) built from top 8 real NSE constituents, aligned by date
+    const constituents = (SECTOR_CONSTITUENTS[idxObj.symbol] || []).slice(0, 8);
+    if (constituents.length === 0) return { quotes: [], isBasket: true };
     const seriesList = await Promise.all(constituents.map(sym => fetchYahooData(sym, timeframe)));
     const valid = seriesList.filter(s => s && s.length >= 20);
-    if (valid.length === 0) return [];
+    if (valid.length === 0) return { quotes: [], isBasket: true };
 
-    const minLen = Math.min(...valid.map(s => s.length));
-    const aligned = valid.map(s => s.slice(s.length - minLen));
-    const bases = aligned.map(s => s[0].close || 1);
+    const maps = valid.map(s => {
+        const m = new Map();
+        for (const bar of s) {
+            const key = bar.date.toISOString().slice(0, 10);
+            m.set(key, bar.close);
+        }
+        return m;
+    });
+
+    // Use dates present in the majority of valid constituents so 1 newer listing doesn't truncate history
+    const dateCounts = new Map();
+    for (const m of maps) {
+        for (const k of m.keys()) {
+            dateCounts.set(k, (dateCounts.get(k) || 0) + 1);
+        }
+    }
+    const minReqMaps = Math.max(1, Math.ceil(maps.length * 0.6));
+    const commonDates = Array.from(dateCounts.entries())
+        .filter(([, cnt]) => cnt >= minReqMaps)
+        .map(([d]) => d)
+        .sort();
+
+    if (commonDates.length < 20) return { quotes: [], isBasket: true };
+
+    // Anchor each constituent to its first available close in commonDates
+    const bases = maps.map(m => {
+        for (const d of commonDates) {
+            if (m.has(d) && m.get(d) > 0) return m.get(d);
+        }
+        return 1;
+    });
 
     const basket = [];
-    for (let i = 0; i < minLen; i++) {
+    for (const d of commonDates) {
         let sumNorm = 0;
-        for (let j = 0; j < aligned.length; j++) {
-            sumNorm += (aligned[j][i].close / bases[j]) * 1000;
+        let count = 0;
+        for (let j = 0; j < maps.length; j++) {
+            const c = maps[j].get(d);
+            if (c !== undefined && c > 0) {
+                sumNorm += (c / bases[j]) * 1000;
+                count++;
+            }
         }
-        const avgClose = sumNorm / aligned.length;
-        basket.push({
-            date: aligned[0][i].date,
-            open: avgClose,
-            high: avgClose,
-            low: avgClose,
-            close: avgClose,
-            volume: 0
-        });
+        if (count > 0) {
+            const avgClose = sumNorm / count;
+            basket.push({
+                date: new Date(d + 'T00:00:00Z'),
+                open: avgClose,
+                high: avgClose,
+                low: avgClose,
+                close: avgClose,
+                volume: 0
+            });
+        }
     }
-    return basket;
+    return { quotes: basket, isBasket: true };
 }
 
 function analyzeEmaTrend(quotes) {
@@ -2530,46 +2565,25 @@ function analyzeEmaTrend(quotes) {
     };
 }
 
-function calcPeriodReturns(quotes, timeframe = '1d') {
-    const lastIdx = quotes.length - 1;
-    const current = quotes[lastIdx].close;
+function calcPeriodReturns(dailyQuotes, timeframe = '1d') {
+    const lastIdx = dailyQuotes.length - 1;
+    const current = dailyQuotes[lastIdx].close;
     const pct = (barsAgo) => {
-        const past = quotes[Math.max(0, lastIdx - barsAgo)].close;
+        const past = dailyQuotes[Math.max(0, lastIdx - barsAgo)].close;
         return past > 0 ? ((current - past) / past) * 100 : 0;
     };
 
-    if (timeframe === '1wk') {
-        const r1w = pct(1);
-        const r1m = pct(4);
-        return {
-            currentPrice: current,
-            perf_1d: parseFloat(pct(1).toFixed(2)),
-            perf_1w: parseFloat(r1w.toFixed(2)),
-            perf_1m: parseFloat(r1m.toFixed(2)),
-            activePerf: parseFloat(r1w.toFixed(2))
-        };
-    }
-    if (timeframe === '1mo') {
-        const r1m = pct(1);
-        const r3m = pct(3);
-        return {
-            currentPrice: current,
-            perf_1d: parseFloat(pct(1).toFixed(2)),
-            perf_1w: parseFloat(r3m.toFixed(2)),
-            perf_1m: parseFloat(r1m.toFixed(2)),
-            activePerf: parseFloat(r1m.toFixed(2))
-        };
-    }
-    // 1d
     const r1d = pct(1);
     const r1w = pct(5);
-    const r1m = pct(20);
+    const r1m = pct(21);
+    const activePerf = timeframe === '1mo' ? r1m : timeframe === '1wk' ? r1w : r1d;
+
     return {
         currentPrice: current,
         perf_1d: parseFloat(r1d.toFixed(2)),
         perf_1w: parseFloat(r1w.toFixed(2)),
         perf_1m: parseFloat(r1m.toFixed(2)),
-        activePerf: parseFloat(r1d.toFixed(2))
+        activePerf: parseFloat(activePerf.toFixed(2))
     };
 }
 
@@ -2583,13 +2597,14 @@ app.get('/api/scan-indices', async (req, res) => {
             return res.json(cachedResp.payload);
         }
 
-        // Fetch Nifty 50 Benchmark on selected timeframe
+        // Fetch Nifty 50 Benchmark on selected timeframe AND daily (for accurate 1D/1W/1M returns)
         const niftyData = await fetchYahooData('^NSEI', timeframe);
-        if (!niftyData || niftyData.length < 20) {
+        const niftyDaily = timeframe === '1d' ? niftyData : await fetchYahooData('^NSEI', '1d');
+        if (!niftyData || niftyData.length < 20 || !niftyDaily || niftyDaily.length < 22) {
             return res.status(500).json({ status: 'error', message: 'Failed to fetch NIFTY benchmark data' });
         }
 
-        const niftyRet = calcPeriodReturns(niftyData, timeframe);
+        const niftyRet = calcPeriodReturns(niftyDaily, timeframe);
         const niftyEma = analyzeEmaTrend(niftyData);
         const results = [];
 
@@ -2598,10 +2613,13 @@ app.get('/api/scan-indices', async (req, res) => {
             const batch = INDICES.slice(i, i + batchSize);
             await Promise.all(batch.map(async (idx) => {
                 try {
-                    const data = await fetchSectorQuotes(idx, timeframe);
-                    if (!data || data.length < 20) return;
+                    const tfRes = await fetchSectorQuotes(idx, timeframe);
+                    const dailyRes = timeframe === '1d' ? tfRes : await fetchSectorQuotes(idx, '1d');
+                    const data = tfRes.quotes;
+                    const dailyData = dailyRes.quotes;
+                    if (!data || data.length < 20 || !dailyData || dailyData.length < 22) return;
 
-                    const ret = calcPeriodReturns(data, timeframe);
+                    const ret = calcPeriodReturns(dailyData, timeframe);
                     const emaInfo = analyzeEmaTrend(data);
 
                     const alpha_1d = parseFloat((ret.perf_1d - niftyRet.perf_1d).toFixed(2));
@@ -2614,6 +2632,8 @@ app.get('/api/scan-indices', async (req, res) => {
                     results.push({
                         symbol: idx.symbol,
                         name: idx.name,
+                        isBasket: tfRes.isBasket,
+                        currency: (idx.symbol === 'GC=F' || idx.symbol === 'SI=F') ? 'USD' : 'INR',
                         timeframe,
                         price: parseFloat(ret.currentPrice.toFixed(2)),
                         trend: emaInfo.trend,
@@ -2683,8 +2703,10 @@ app.get('/api/scan-sector-stocks', async (req, res) => {
         const stocksToScan = SECTOR_CONSTITUENTS[sectorSymbol];
         const idxObj = INDICES.find(i => i.symbol === sectorSymbol) || { symbol: sectorSymbol, isBasket: false };
 
-        const sectorData = await fetchSectorQuotes(idxObj, timeframe);
-        if (!sectorData || sectorData.length < 20) {
+        const sectorTfRes = await fetchSectorQuotes(idxObj, timeframe);
+        const sectorDailyRes = timeframe === '1d' ? sectorTfRes : await fetchSectorQuotes(idxObj, '1d');
+        const sectorData = sectorDailyRes.quotes;
+        if (!sectorData || sectorData.length < 22) {
             return res.status(500).json({ status: 'error', message: 'Failed to fetch sector benchmark data' });
         }
 
@@ -2693,9 +2715,10 @@ app.get('/api/scan-sector-stocks', async (req, res) => {
 
         for (const sym of stocksToScan) {
             const data = await fetchYahooData(sym, timeframe);
-            if (!data || data.length < 20) continue;
+            const dailyData = timeframe === '1d' ? data : await fetchYahooData(sym, '1d');
+            if (!data || data.length < 20 || !dailyData || dailyData.length < 22) continue;
 
-            const ret = calcPeriodReturns(data, timeframe);
+            const ret = calcPeriodReturns(dailyData, timeframe);
             const emaInfo = analyzeEmaTrend(data);
 
             const alpha_1d = parseFloat((ret.perf_1d - sectorRet.perf_1d).toFixed(2));
