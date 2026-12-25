@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     Target, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
-    Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, LineChart, RefreshCw
+    Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, LineChart, RefreshCw, Search
 } from 'lucide-react';
 import { useChartPreview } from '../context/ChartPreviewContext';
 
@@ -114,6 +114,7 @@ const IndicesScanner = () => {
     const [timeframe, setTimeframe] = useState('1d'); // '1d' | '1wk' | '1mo'
     const [filter, setFilter] = useState('ALL');
     const [trendFilter, setTrendFilter] = useState('ALL');
+    const [searchQuery, setSearchQuery] = useState('');
     const [expandedSector, setExpandedSector] = useState(null);
 
     const fetchIndices = async (tf = timeframe) => {
@@ -140,6 +141,12 @@ const IndicesScanner = () => {
     const filteredData = data.filter(item => {
         if (filter !== 'ALL' && item.status !== filter) return false;
         if (trendFilter !== 'ALL' && item.trend !== trendFilter) return false;
+        if (searchQuery.trim()) {
+            const q = searchQuery.trim().toLowerCase();
+            if (!item.name.toLowerCase().includes(q) && !item.symbol.toLowerCase().includes(q)) {
+                return false;
+            }
+        }
         return true;
     });
 
@@ -172,6 +179,18 @@ const IndicesScanner = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    {/* Search Sectors */}
+                    <div className="relative flex items-center">
+                        <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 pointer-events-none" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search sector..."
+                            className="w-40 pl-8 pr-2.5 py-1 bg-gray-100 border border-gray-200 rounded-lg text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500"
+                        />
+                    </div>
+
                     {/* 1D / 1W / 1M Timeframe Filter */}
                     <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                         {[
@@ -185,7 +204,7 @@ const IndicesScanner = () => {
                                 className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors ${timeframe === tf.id
                                     ? 'bg-indigo-600 text-white shadow-sm'
                                     : 'text-gray-600 hover:text-gray-900'
-                                }`}
+                                    }`}
                             >
                                 {tf.label}
                             </button>
@@ -200,7 +219,7 @@ const IndicesScanner = () => {
                                 className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors whitespace-nowrap ${filter === f
                                     ? 'bg-white text-indigo-700 shadow-sm'
                                     : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                    }`}
                             >
                                 {f}
                             </button>
@@ -228,30 +247,6 @@ const IndicesScanner = () => {
                     </button>
                 </div>
             </header>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-                <StatCard
-                    title={`Benchmark (${tfLabel})`}
-                    value={benchmark?.name || 'NIFTY 50'}
-                    subtext={`₹${benchmark?.price || 0} · EMA20: ${benchmark?.ema20 ?? '--'} · EMA50: ${benchmark?.ema50 ?? '--'}`}
-                    icon={Target}
-                />
-                <StatCard
-                    title="Nifty 1D / 1W Return"
-                    value={`${(benchmark?.perf_1d ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1d ?? 0}% (1D)`}
-                    subtext={`1W: ${(benchmark?.perf_1w ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1w ?? 0}%`}
-                    icon={(benchmark?.perf_1d ?? 0) >= 0 ? TrendingUp : TrendingDown}
-                    trend={(benchmark?.perf_1d ?? 0) >= 0 ? 'up' : 'down'}
-                />
-                <StatCard
-                    title="Nifty 1M Return & EMA Trend"
-                    value={`${(benchmark?.perf_1m ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1m ?? 0}%`}
-                    subtext={`Trend: ${benchmark?.trend || '--'} · EMA200: ${benchmark?.ema200 ?? '--'}`}
-                    icon={(benchmark?.perf_1m ?? 0) >= 0 ? TrendingUp : TrendingDown}
-                    trend={(benchmark?.perf_1m ?? 0) >= 0 ? 'up' : 'down'}
-                />
-            </div>
-
             <div className="terminal-card overflow-hidden">
                 {loading ? (
                     <div className="flex justify-center items-center py-14 text-gray-500">
@@ -266,7 +261,7 @@ const IndicesScanner = () => {
                                     <th className="py-2.5 px-3.5">Index</th>
                                     <th className="py-2.5 px-3.5">Status / {tfLabel} Alpha</th>
                                     <th className="py-2.5 px-3.5">EMA Trend</th>
-                                    <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th>
+                                    {/* <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th> */}
                                     <th className="py-2.5 px-3.5 text-right">1D / 1W / 1M</th>
                                     <th className="py-2.5 px-3.5 text-right">Price</th>
                                 </tr>
@@ -311,10 +306,10 @@ const IndicesScanner = () => {
                                                     <p className="text-[10px] text-gray-400 mt-0.5">{idx.emaAlignment}</p>
                                                 </td>
 
-                                                <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
+                                                {/* <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
                                                     <div>20: <strong className="text-gray-900">{idx.ema20 ?? '--'}</strong> · 50: <strong className="text-gray-900">{idx.ema50 ?? '--'}</strong></div>
                                                     <div className="text-[10px] text-gray-400">200: {idx.ema200 ?? '--'}</div>
-                                                </td>
+                                                </td> */}
 
                                                 <td className="py-2.5 px-3.5 text-right text-[11px]">
                                                     <span className={idx.perf_1d >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>

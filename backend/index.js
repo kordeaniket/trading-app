@@ -2236,79 +2236,119 @@ const isBullish = (q) => q.close > q.open;
 const isBearish = (q) => q.close < q.open;
 
 // Data Fetching
+const yahooQuoteCache = new Map();
+const yahooInflight = new Map();
+
 const fetchYahooData = async (symbol, interval) => {
-    try {
-        // Range selection: enough candles for box detection (need 50+)
-        let range = '1y';           // 1d  → ~252 candles
-        if (interval === '5m') range = '5d';    // 5m  → ~375 candles
-        if (interval === '15m') range = '1mo';  // 15m → ~500 candles
-        if (interval === '30m') range = '1mo';  // 30m → ~250 candles
-        if (interval === '1h') range = '3mo';   // 1h  → ~420 candles
-        if (interval === '1wk') range = '5y';   // 1wk → ~260 candles
-        if (interval === '1mo') range = 'max';  // 1mo → max available
-
-        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=${interval}&range=${range}`;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 5000);
-
-        const response = await fetch(url, {
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-            signal: controller.signal
-        });
-        clearTimeout(timeout);
-
-        if (!response.ok) {
-            console.error(`Yahoo API error for ${symbol}: ${response.status}`);
-            return [];
-        }
-
-        const data = await response.json();
-        const res = data.chart.result?.[0];
-        if (!res || !res.timestamp) return [];
-
-        const q = res.indicators.quote[0];
-        const adj = res.indicators.adjclose?.[0]?.adjclose || q.close;
-
-        return res.timestamp.map((t, i) => ({
-            date: new Date(t * 1000),
-            open: q.open[i] || q.close[i],
-            high: q.high[i] || q.close[i],
-            low: q.low[i] || q.close[i],
-            close: q.close[i] || adj[i],
-            volume: q.volume[i] || 0
-        })).filter(x => x.close != null && !isNaN(x.close));
-    } catch (e) {
-        console.error(`Fetch error for ${symbol}:`, e.message);
-        return [];
+    const cacheKey = `${symbol}:${interval}`;
+    const cached = yahooQuoteCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.data;
     }
+    if (yahooInflight.has(cacheKey)) {
+        return yahooInflight.get(cacheKey);
+    }
+
+    const promise = (async () => {
+        try {
+            let range = '1y';           // 1d  → ~252 candles
+            if (interval === '5m') range = '5d';    // 5m  → ~375 candles
+            if (interval === '15m') range = '1mo';  // 15m → ~500 candles
+            if (interval === '30m') range = '1mo';  // 30m → ~250 candles
+            if (interval === '1h') range = '3mo';   // 1h  → ~420 candles
+            if (interval === '1wk') range = '5y';   // 1wk → ~260 candles
+            if (interval === '1mo') range = 'max';  // 1mo → max available
+
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}`;
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 8000);
+
+            const response = await fetch(url, {
+                headers: { 'User-Agent': 'Mozilla/5.0' },
+                signal: controller.signal
+            });
+            clearTimeout(timeout);
+
+            if (!response.ok) {
+                return [];
+            }
+
+            const data = await response.json();
+            const res = data.chart.result?.[0];
+            if (!res || !res.timestamp) return [];
+
+            const q = res.indicators.quote[0];
+            const adj = res.indicators.adjclose?.[0]?.adjclose || q.close;
+
+            const parsed = res.timestamp.map((t, i) => ({
+                date: new Date(t * 1000),
+                open: q.open[i] || q.close[i],
+                high: q.high[i] || q.close[i],
+                low: q.low[i] || q.close[i],
+                close: q.close[i] || adj[i],
+                volume: q.volume[i] || 0
+            })).filter(x => x.close != null && !isNaN(x.close));
+
+            if (parsed.length > 0) {
+                yahooQuoteCache.set(cacheKey, {
+                    data: parsed,
+                    expiresAt: Date.now() + 3 * 60 * 1000
+                });
+            }
+            return parsed;
+        } catch (e) {
+            console.error(`Fetch error for ${symbol}:`, e.message);
+            return [];
+        } finally {
+            yahooInflight.delete(cacheKey);
+        }
+    })();
+
+    yahooInflight.set(cacheKey, promise);
+    return promise;
 };
 
 // API Endpoints
 
 const INDICES = [
     { symbol: '^NSEI', name: 'Nifty 50' },
-    { symbol: '^NSEBANK', name: 'Nifty Bank' },
-    { symbol: '^CNXIT', name: 'Nifty IT' },
-    { symbol: '^CNXAUTO', name: 'Nifty Auto' },
-    { symbol: '^CNXFMCG', name: 'Nifty FMCG' },
-    { symbol: '^CNXMETAL', name: 'Nifty Metal' },
-    { symbol: '^CNXPHARMA', name: 'Nifty Pharma' },
-    { symbol: '^CNXPSUBANK', name: 'Nifty PSU Bank' },
-    { symbol: '^CNXENERGY', name: 'Nifty Energy' },
-    { symbol: '^CNXINFRA', name: 'Nifty Infra' },
-    { symbol: '^CNXREALTY', name: 'Nifty Realty' },
-    { symbol: '^CNXFIN', name: 'Nifty Fin Service' },
+    { symbol: '^NSEBANK', name: 'Banking (Nifty Bank)' },
+    { symbol: '^CNXPSUBANK', name: 'PSU Banks (Nifty PSU Bank)' },
+    { symbol: '^CNXFIN', name: 'Financial Services (Nifty Fin)' },
+    { symbol: '^CNXIT', name: 'Information Technology (Nifty IT)' },
+    { symbol: '^CNXPHARMA', name: 'Pharmaceuticals (Nifty Pharma)' },
+    { symbol: 'SEC_HEALTHCARE', name: 'Healthcare (Hospitals & Diagnostics)', isBasket: true },
+    { symbol: '^CNXAUTO', name: 'Automobile (Nifty Auto)' },
+    { symbol: 'SEC_AUTO_ANC', name: 'Auto Ancillary (Tyres & Parts)', isBasket: true },
+    { symbol: 'SEC_OIL_GAS', name: 'Oil & Gas (Refining & Distribution)', isBasket: true },
+    { symbol: '^CNXENERGY', name: 'Energy & Power (Nifty Energy)' },
+    { symbol: '^CNXMETAL', name: 'Metals (Steel, Aluminium, Zinc)' },
+    { symbol: 'SEC_MINING', name: 'Mining (Coal & Minerals)', isBasket: true },
+    { symbol: '^CNXFMCG', name: 'FMCG (Food & Personal Care)' },
+    { symbol: 'SEC_CONS_DUR', name: 'Consumer Durables & Appliances', isBasket: true },
+    { symbol: 'SEC_CONS_SRV', name: 'Consumer Services & Retail', isBasket: true },
+    { symbol: 'SEC_CAP_GOODS', name: 'Capital Goods & Engineering', isBasket: true },
+    { symbol: '^CNXINFRA', name: 'Infrastructure (Nifty Infra)' },
+    { symbol: 'SEC_CEMENT', name: 'Cement & Building Materials', isBasket: true },
+    { symbol: '^CNXREALTY', name: 'Realty (Nifty Realty)' },
+    { symbol: 'SEC_TELECOM', name: 'Telecom & Equipment', isBasket: true },
+    { symbol: 'SEC_CHEMICALS', name: 'Specialty Chemicals & Petrochem', isBasket: true },
+    { symbol: 'SEC_FERTILIZERS', name: 'Fertilizers & Agrochemicals', isBasket: true },
+    { symbol: 'SEC_TEXTILES', name: 'Textiles & Apparel', isBasket: true },
+    { symbol: 'SEC_DEFENCE', name: 'Defence & Aerospace', isBasket: true },
+    { symbol: 'SEC_AVIATION', name: 'Aviation & Airports', isBasket: true },
+    { symbol: 'SEC_LOGISTICS', name: 'Logistics, Shipping & Railways', isBasket: true },
+    { symbol: 'SEC_TOURISM', name: 'Tourism & Hospitality', isBasket: true },
+    { symbol: '^CNXMEDIA', name: 'Media & Entertainment' },
+    { symbol: 'SEC_PAPER_PKG', name: 'Paper & Packaging', isBasket: true },
+    { symbol: 'SEC_AGRI', name: 'Agriculture & Farm Equipment', isBasket: true },
+    { symbol: 'SEC_FOOD_PROC', name: 'Food Processing (Dairy & Sugar)', isBasket: true },
+    { symbol: 'SEC_ELEC_EQUIP', name: 'Electrical Equipment (Cables & Wires)', isBasket: true },
+    { symbol: 'SEC_IND_MFG', name: 'Industrial Manufacturing & Automation', isBasket: true },
     { symbol: '^CNXCONSUM', name: 'Nifty Consumption' },
-    { symbol: '^CNXMEDIA', name: 'Nifty Media' },
     { symbol: '^CNXPSE', name: 'Nifty PSE' },
-    { symbol: '^CNXCMDT', name: 'Nifty Commodities' },
-    { symbol: '^CNXMNC', name: 'Nifty MNC' },
-    { symbol: '^CNXSERVICE', name: 'Nifty Services' },
     { symbol: '^NSEMDCP50', name: 'Nifty Midcap 50' },
     { symbol: '^CNXSC', name: 'Nifty Smallcap 100' },
-    { symbol: '^CNX100', name: 'Nifty 100' },
-    { symbol: '^CNX200', name: 'Nifty 200' },
-    { symbol: '^CNX500', name: 'Nifty 500' },
     { symbol: 'GC=F', name: 'Gold (COMEX Futures)' },
     { symbol: 'SI=F', name: 'Silver (COMEX Futures)' }
 ];
@@ -2316,30 +2356,82 @@ const INDICES = [
 const SECTOR_CONSTITUENTS = {
     '^NSEI': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBIN.NS", "INFY.NS", "LT.NS", "ITC.NS", "BAJFINANCE.NS", "M&M.NS", "TITAN.NS"],
     '^NSEBANK': ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "KOTAKBANK.NS", "AXISBANK.NS", "INDUSINDBK.NS", "PNB.NS", "BANKBARODA.NS", "FEDERALBNK.NS", "IDFCFIRSTB.NS", "AUBANK.NS", "BANDHANBNK.NS"],
-    '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "BSOFT.NS"],
-    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS", "BOSCHLTD.NS", "TIINDIA.NS", "MOTHERSON.NS"],
-    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "UNITDSPR.NS", "PGHH.NS", "RADICO.NS"],
-    '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "COALINDIA.NS", "NMDC.NS", "NATIONALUM.NS", "VEDL.NS", "APLAPOLLO.NS"],
-    '^CNXPHARMA': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "LUPIN.NS", "AUROPHARMA.NS", "TORNTPHARM.NS", "ZYDUSLIFE.NS", "BIOCON.NS", "GLENMARK.NS", "ALKEM.NS"],
-    '^CNXENERGY': ["RELIANCE.NS", "ONGC.NS", "NTPC.NS", "POWERGRID.NS", "BPCL.NS", "IOC.NS", "GAIL.NS", "TATAPOWER.NS", "ADANIGREEN.NS", "ADANIENT.NS"],
-    '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "ADANIPORTS.NS", "IRB.NS", "KNRCON.NS", "RVNL.NS"],
-    '^CNXREALTY': ["DLF.NS", "LODHA.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "PRESTIGE.NS", "PHOENIXLTD.NS", "BRIGADE.NS", "SOBHA.NS", "MAHLIFE.NS"],
     '^CNXPSUBANK': ["SBIN.NS", "PNB.NS", "BANKBARODA.NS", "CANBK.NS", "UNIONBANK.NS", "BANKINDIA.NS", "INDIANB.NS", "IOB.NS", "MAHABANK.NS", "UCOBANK.NS"],
     '^CNXFIN': ["HDFCBANK.NS", "ICICIBANK.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "KOTAKBANK.NS", "AXISBANK.NS", "SBILIFE.NS", "HDFCLIFE.NS", "CHOLAFIN.NS", "PFC.NS", "RECLTD.NS", "MUTHOOTFIN.NS"],
-    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "TATAMOTORS.NS"],
+    '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "BSOFT.NS"],
+    '^CNXPHARMA': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "LUPIN.NS", "AUROPHARMA.NS", "TORNTPHARM.NS", "ZYDUSLIFE.NS", "BIOCON.NS", "GLENMARK.NS", "ALKEM.NS"],
+    'SEC_HEALTHCARE': ["APOLLOHOSP.NS", "MAXHEALTH.NS", "FORTIS.NS", "MEDANTA.NS", "NH.NS", "LALPATHLAB.NS", "METROPOLIS.NS", "ASTERDM.NS", "KIMS.NS", "POLYMED.NS"],
+    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS"],
+    'SEC_AUTO_ANC': ["MOTHERSON.NS", "BOSCHLTD.NS", "BHARATFORG.NS", "BALKRISIND.NS", "MRF.NS", "APOLLOTYRE.NS", "CEATLTD.NS", "EXIDEIND.NS", "AMARAJABAT.NS", "ENDURANCE.NS", "SONACOMS.NS", "TIINDIA.NS"],
+    'SEC_OIL_GAS': ["RELIANCE.NS", "ONGC.NS", "BPCL.NS", "IOC.NS", "HINDPETRO.NS", "GAIL.NS", "OIL.NS", "IGL.NS", "MGL.NS", "GUJGASLTD.NS", "PETRONET.NS"],
+    '^CNXENERGY': ["RELIANCE.NS", "ONGC.NS", "NTPC.NS", "POWERGRID.NS", "BPCL.NS", "IOC.NS", "GAIL.NS", "TATAPOWER.NS", "ADANIGREEN.NS", "TORNTPOWER.NS"],
+    '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "NATIONALUM.NS", "VEDL.NS", "APLAPOLLO.NS", "RATNAMANI.NS"],
+    'SEC_MINING': ["COALINDIA.NS", "NMDC.NS", "HINDCOPPER.NS", "HINDZINC.NS", "VEDL.NS", "MOIL.NS", "GMDC.NS"],
+    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "UNITDSPR.NS", "PGHH.NS"],
+    'SEC_CONS_DUR': ["TITAN.NS", "HAVELLS.NS", "VOLTAS.NS", "BLUESTARCO.NS", "DIXON.NS", "CROMPTON.NS", "WHIRLPOOL.NS", "VGUARD.NS", "BATAINDIA.NS", "RELAXO.NS", "SYMPHONY.NS"],
+    'SEC_CONS_SRV': ["TRENT.NS", "ZOMATO.NS", "DMART.NS", "JUBLFOOD.NS", "DEVYANI.NS", "NYKAA.NS", "INDIAMART.NS", "IRCTC.NS", "SHOPERSTOP.NS", "SAPPHIRE.NS"],
+    'SEC_CAP_GOODS': ["LT.NS", "SIEMENS.NS", "ABB.NS", "CGPOWER.NS", "CUMMINSIND.NS", "BHEL.NS", "THERMAX.NS", "ELGIEQUIP.NS", "TRITURBINE.NS", "AIAENG.NS"],
+    '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "ADANIPORTS.NS", "IRB.NS", "KNRCON.NS", "RVNL.NS"],
+    'SEC_CEMENT': ["ULTRACEMCO.NS", "AMBUJACEM.NS", "SHREECEM.NS", "ACC.NS", "DALBHARAT.NS", "RAMCOCEM.NS", "JKCEMENT.NS", "INDIACEM.NS", "BIRLACORPN.NS"],
+    '^CNXREALTY': ["DLF.NS", "LODHA.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "PRESTIGE.NS", "PHOENIXLTD.NS", "BRIGADE.NS", "SOBHA.NS", "MAHLIFE.NS"],
+    'SEC_TELECOM': ["BHARTIARTL.NS", "INDUSTOWER.NS", "TATACOMM.NS", "IDEA.NS", "HFCL.NS", "ROUTE.NS", "TEJASNET.NS", "ITI.NS"],
+    'SEC_CHEMICALS': ["PIDILITIND.NS", "SRF.NS", "DEEPAKNTR.NS", "NAVINFLUOR.NS", "ATUL.NS", "CLEAN.NS", "TATACHEM.NS", "AARTIIND.NS", "VINATIORGA.NS", "LXCHEM.NS"],
+    'SEC_FERTILIZERS': ["COROMANDEL.NS", "CHAMBLFERT.NS", "DEEPAKFERT.NS", "GNFC.NS", "GSFC.NS", "FACT.NS", "RCF.NS", "PIIND.NS", "SUMICHEM.NS", "UPL.NS"],
+    'SEC_TEXTILES': ["PAGEIND.NS", "TRIDENT.NS", "KPRMILL.NS", "WELSPUNLIV.NS", "RAYMOND.NS", "VTL.NS", "ALOKINDS.NS", "ARVIND.NS", "GOCOLORS.NS"],
+    'SEC_DEFENCE': ["HAL.NS", "BEL.NS", "MAZDOCK.NS", "BDL.NS", "GRSE.NS", "COCHINSHIP.NS", "DATAPATTNS.NS", "MTARTECH.NS", "PARAS.NS"],
+    'SEC_AVIATION': ["INDIGO.NS", "SPICEJET.NS", "GMRAIRPORT.NS", "ADANIENT.NS"],
+    'SEC_LOGISTICS': ["CONCOR.NS", "DELHIVERY.NS", "BLUEDART.NS", "GESHIP.NS", "SCI.NS", "TCI.NS", "MAHLOG.NS", "RVNL.NS", "IRFC.NS", "GPPL.NS"],
+    'SEC_TOURISM': ["INDHOTEL.NS", "EIHOTEL.NS", "CHALET.NS", "LEMONTREE.NS", "IRCTC.NS", "EASEMYTRIP.NS", "THOMASCOOK.NS", "WONDERLA.NS"],
     '^CNXMEDIA': ["ZEEL.NS", "SUNTV.NS", "PVRINOX.NS", "NAZARA.NS", "TV18BRDCST.NS", "NETWORK18.NS", "SAREGAMA.NS", "TIPSINDLTD.NS"],
+    'SEC_PAPER_PKG': ["JKPAPER.NS", "WESTCOAST.NS", "TNPL.NS", "UFLEX.NS", "EPL.NS", "TCPLPACK.NS", "HUHTAMAKI.NS"],
+    'SEC_AGRI': ["ESCORTS.NS", "M&M.NS", "VSTTILLERS.NS", "KAVERI.NS", "BAYERCROP.NS", "RALLIS.NS", "AVANTIFEED.NS", "GODREJAGRO.NS"],
+    'SEC_FOOD_PROC': ["BRITANNIA.NS", "NESTLEIND.NS", "TATACONSUM.NS", "PATANJALI.NS", "BALRAMCHIN.NS", "EIDPARRY.NS", "TRIVENI.NS", "HATSUN.NS", "HERITGFOOD.NS", "KRBL.NS"],
+    'SEC_ELEC_EQUIP': ["POLYCAB.NS", "KEI.NS", "HAVELLS.NS", "FINCABLES.NS", "APARINDS.NS", "TRIL.NS", "VOLTAMP.NS", "BHEL.NS", "SIEMENS.NS"],
+    'SEC_IND_MFG': ["SIEMENS.NS", "ABB.NS", "CUMMINSIND.NS", "TIMKEN.NS", "SKFINDIA.NS", "SCHAEFFLER.NS", "THERMAX.NS", "CRAFTSMAN.NS", "CARBORUNIV.NS", "GRINDWELL.NS"],
+    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "TATAMOTORS.NS"],
     '^CNXPSE': ["NTPC.NS", "ONGC.NS", "COALINDIA.NS", "POWERGRID.NS", "BEL.NS", "HAL.NS", "PFC.NS", "RECLTD.NS", "BPCL.NS", "GAIL.NS", "BHEL.NS", "IRFC.NS"],
-    '^CNXCMDT': ["RELIANCE.NS", "TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "ULTRACEMCO.NS", "GRASIM.NS", "COALINDIA.NS", "ONGC.NS", "VEDL.NS", "AMBUJACEM.NS"],
-    '^CNXMNC': ["HINDUNILVR.NS", "NESTLEIND.NS", "MARUTI.NS", "BRITANNIA.NS", "SIEMENS.NS", "ABB.NS", "BOSCHLTD.NS", "COLPAL.NS", "CUMMINSIND.NS", "PGHH.NS"],
-    '^CNXSERVICE': ["HDFCBANK.NS", "ICICIBANK.NS", "TCS.NS", "INFY.NS", "BHARTIARTL.NS", "SBIN.NS", "BAJFINANCE.NS", "AXISBANK.NS", "KOTAKBANK.NS", "INDIGO.NS"],
     '^NSEMDCP50': ["PERSISTENT.NS", "COFORGE.NS", "MPHASIS.NS", "DIXON.NS", "POLYCAB.NS", "CUMMINSIND.NS", "FEDERALBNK.NS", "AUBANK.NS", "LUPIN.NS", "ASHOKLEY.NS", "VOLTAS.NS", "JUBLFOOD.NS"],
     '^CNXSC': ["CDSL.NS", "BSE.NS", "MCX.NS", "KPITTECH.NS", "CYIENT.NS", "KEI.NS", "APARINDS.NS", "JBMA.NS", "GRANULES.NS", "LAURUSLABS.NS", "CASTROLIND.NS", "RADICO.NS"],
-    '^CNX100': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBIN.NS", "INFY.NS", "LT.NS", "ITC.NS", "HAL.NS", "BEL.NS", "TRENT.NS"],
-    '^CNX200': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "DIXON.NS", "POLYCAB.NS", "PERSISTENT.NS", "COFORGE.NS", "CHOLAFIN.NS", "MAXHEALTH.NS", "SUZLON.NS", "RVNL.NS"],
-    '^CNX500': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "DIXON.NS", "TRENT.NS", "HAL.NS", "BEL.NS", "MAZDOCK.NS", "BSE.NS", "CDSL.NS", "MCX.NS"],
     'GC=F': ["GOLDBEES.NS", "HDFCGOLD.NS", "SETFGOLD.NS", "TITAN.NS", "KALYANKJIL.NS", "MUTHOOTFIN.NS", "MANAPPURAM.NS"],
     'SI=F': ["SILVERBEES.NS", "SILVERIETF.NS", "HINDZINC.NS", "VEDL.NS", "TITAN.NS"]
 };
+
+async function fetchSectorQuotes(idxObj, timeframe) {
+    if (!idxObj.isBasket) {
+        const direct = await fetchYahooData(idxObj.symbol, timeframe);
+        if (direct && direct.length >= 20) {
+            return direct;
+        }
+    }
+    // Equal-weighted basket index (base 1000) built from top 5 real NSE constituents
+    const constituents = (SECTOR_CONSTITUENTS[idxObj.symbol] || []).slice(0, 5);
+    if (constituents.length === 0) return [];
+    const seriesList = await Promise.all(constituents.map(sym => fetchYahooData(sym, timeframe)));
+    const valid = seriesList.filter(s => s && s.length >= 20);
+    if (valid.length === 0) return [];
+
+    const minLen = Math.min(...valid.map(s => s.length));
+    const aligned = valid.map(s => s.slice(s.length - minLen));
+    const bases = aligned.map(s => s[0].close || 1);
+
+    const basket = [];
+    for (let i = 0; i < minLen; i++) {
+        let sumNorm = 0;
+        for (let j = 0; j < aligned.length; j++) {
+            sumNorm += (aligned[j][i].close / bases[j]) * 1000;
+        }
+        const avgClose = sumNorm / aligned.length;
+        basket.push({
+            date: aligned[0][i].date,
+            open: avgClose,
+            high: avgClose,
+            low: avgClose,
+            close: avgClose,
+            volume: 0
+        });
+    }
+    return basket;
+}
 
 function analyzeEmaTrend(quotes) {
     const closes = quotes.map(q => q.close);
@@ -2425,9 +2517,15 @@ function calcPeriodReturns(quotes, timeframe = '1d') {
     };
 }
 
+const indicesScanCache = new Map();
+
 app.get('/api/scan-indices', async (req, res) => {
     try {
         const timeframe = ['1d', '1wk', '1mo'].includes(req.query.timeframe) ? req.query.timeframe : '1d';
+        const cachedResp = indicesScanCache.get(timeframe);
+        if (cachedResp && cachedResp.expiresAt > Date.now()) {
+            return res.json(cachedResp.payload);
+        }
 
         // Fetch Nifty 50 Benchmark on selected timeframe
         const niftyData = await fetchYahooData('^NSEI', timeframe);
@@ -2439,49 +2537,54 @@ app.get('/api/scan-indices', async (req, res) => {
         const niftyEma = analyzeEmaTrend(niftyData);
         const results = [];
 
-        const batchSize = 6;
+        const batchSize = 4;
         for (let i = 0; i < INDICES.length; i += batchSize) {
             const batch = INDICES.slice(i, i + batchSize);
             await Promise.all(batch.map(async (idx) => {
-                const data = await fetchYahooData(idx.symbol, timeframe);
-                if (!data || data.length < 20) return;
+                try {
+                    const data = await fetchSectorQuotes(idx, timeframe);
+                    if (!data || data.length < 20) return;
 
-                const ret = calcPeriodReturns(data, timeframe);
-                const emaInfo = analyzeEmaTrend(data);
+                    const ret = calcPeriodReturns(data, timeframe);
+                    const emaInfo = analyzeEmaTrend(data);
 
-                const alpha_1d = parseFloat((ret.perf_1d - niftyRet.perf_1d).toFixed(2));
-                const alpha_1w = parseFloat((ret.perf_1w - niftyRet.perf_1w).toFixed(2));
-                const alpha_1m = parseFloat((ret.perf_1m - niftyRet.perf_1m).toFixed(2));
-                const activeAlpha = parseFloat((ret.activePerf - niftyRet.activePerf).toFixed(2));
+                    const alpha_1d = parseFloat((ret.perf_1d - niftyRet.perf_1d).toFixed(2));
+                    const alpha_1w = parseFloat((ret.perf_1w - niftyRet.perf_1w).toFixed(2));
+                    const alpha_1m = parseFloat((ret.perf_1m - niftyRet.perf_1m).toFixed(2));
+                    const activeAlpha = parseFloat((ret.activePerf - niftyRet.activePerf).toFixed(2));
 
-                const status = activeAlpha >= 0 ? 'OUTPERFORMING' : 'UNDERPERFORMING';
+                    const status = activeAlpha >= 0 ? 'OUTPERFORMING' : 'UNDERPERFORMING';
 
-                results.push({
-                    symbol: idx.symbol,
-                    name: idx.name,
-                    timeframe,
-                    price: parseFloat(ret.currentPrice.toFixed(2)),
-                    trend: emaInfo.trend,
-                    emaAlignment: emaInfo.emaAlignment,
-                    ema9: emaInfo.ema9,
-                    ema20: emaInfo.ema20,
-                    ema50: emaInfo.ema50,
-                    ema200: emaInfo.ema200,
-                    status,
-                    perf_1d: ret.perf_1d,
-                    perf_1w: ret.perf_1w,
-                    perf_1m: ret.perf_1m,
-                    alpha_1d,
-                    alpha_1w,
-                    alpha_1m,
-                    activeAlpha
-                });
+                    results.push({
+                        symbol: idx.symbol,
+                        name: idx.name,
+                        timeframe,
+                        price: parseFloat(ret.currentPrice.toFixed(2)),
+                        trend: emaInfo.trend,
+                        emaAlignment: emaInfo.emaAlignment,
+                        ema9: emaInfo.ema9,
+                        ema20: emaInfo.ema20,
+                        ema50: emaInfo.ema50,
+                        ema200: emaInfo.ema200,
+                        status,
+                        perf_1d: ret.perf_1d,
+                        perf_1w: ret.perf_1w,
+                        perf_1m: ret.perf_1m,
+                        alpha_1d,
+                        alpha_1w,
+                        alpha_1m,
+                        activeAlpha
+                    });
+                } catch {
+                    // Skip failed sector cleanly
+                }
             }));
+            await new Promise(r => setTimeout(r, 80));
         }
 
         results.sort((a, b) => b.activeAlpha - a.activeAlpha);
 
-        res.json({
+        const payload = {
             status: 'success',
             timeframe,
             benchmark: {
@@ -2497,7 +2600,14 @@ app.get('/api/scan-indices', async (req, res) => {
                 perf_1m: niftyRet.perf_1m
             },
             data: results
+        };
+
+        indicesScanCache.set(timeframe, {
+            payload,
+            expiresAt: Date.now() + 2 * 60 * 1000
         });
+
+        res.json(payload);
 
     } catch (e) {
         console.error('Indices Scanner Error:', e);
@@ -2515,8 +2625,9 @@ app.get('/api/scan-sector-stocks', async (req, res) => {
         }
 
         const stocksToScan = SECTOR_CONSTITUENTS[sectorSymbol];
+        const idxObj = INDICES.find(i => i.symbol === sectorSymbol) || { symbol: sectorSymbol, isBasket: false };
 
-        const sectorData = await fetchYahooData(sectorSymbol, timeframe);
+        const sectorData = await fetchSectorQuotes(idxObj, timeframe);
         if (!sectorData || sectorData.length < 20) {
             return res.status(500).json({ status: 'error', message: 'Failed to fetch sector benchmark data' });
         }
