@@ -164,8 +164,8 @@ function summarizeTrades(trades) {
 export function runDateWiseNextDayBacktest(universeData, benchmarkCandles = [], options = {}) {
     const cfg = NEXT_DAY_CONFIG;
     const minBars = cfg.minHistoryBars;
-    const sampleStep = Math.max(1, Number(options.sampleStep) || 3);
-    const minScore = Number(options.minScore) || 35;
+    const sampleStep = Math.max(1, Number(options.sampleStep ?? 3));
+    const minScore = Number(options.minScore ?? 35);
 
     // Build date index across all stocks
     const dateSet = new Set();
