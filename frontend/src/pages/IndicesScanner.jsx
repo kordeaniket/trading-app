@@ -261,7 +261,7 @@ const IndicesScanner = () => {
                                     <th className="py-2.5 px-3.5">Index</th>
                                     <th className="py-2.5 px-3.5">Status / {tfLabel} Alpha</th>
                                     <th className="py-2.5 px-3.5">EMA Trend</th>
-                                    <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th>
+                                    {/* <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th> */}
                                     <th className="py-2.5 px-3.5 text-right">1D / 1W / 1M</th>
                                     <th className="py-2.5 px-3.5 text-right">Price</th>
                                 </tr>
@@ -313,22 +313,22 @@ const IndicesScanner = () => {
                                                     <p className="text-[10px] text-gray-400 mt-0.5">{idx.emaAlignment}</p>
                                                 </td>
 
-                                                <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
+                                                {/* <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
                                                     <div>20: <strong className="text-gray-900">{idx.ema20 ?? '--'}</strong> · 50: <strong className="text-gray-900">{idx.ema50 ?? '--'}</strong></div>
                                                     <div className="text-[10px] text-gray-400">200: {idx.ema200 ?? '--'}</div>
-                                                </td>
+                                                </td> */}
 
-                                                <td className="py-2.5 px-3.5 text-right text-[11px]">
-                                                    <span className={idx.perf_1d >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
-                                                        {idx.perf_1d >= 0 ? '+' : ''}{idx.perf_1d}%
+                                                <td className="py-2.5 px-3.5 text-right text-[11px] whitespace-nowrap">
+                                                    <span className={`inline-block px-1.5 py-0.5 rounded ${timeframe === '1d' ? 'bg-gray-100 ring-1 ring-gray-300 font-bold' : 'font-semibold'} ${idx.perf_1d >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                        1D: {idx.perf_1d >= 0 ? '+' : ''}{idx.perf_1d}%
                                                     </span>
-                                                    <span className="text-gray-300 mx-1">/</span>
-                                                    <span className={idx.perf_1w >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
-                                                        {idx.perf_1w >= 0 ? '+' : ''}{idx.perf_1w}%
+                                                    <span className="text-gray-300 mx-1">·</span>
+                                                    <span className={`inline-block px-1.5 py-0.5 rounded ${timeframe === '1wk' ? 'bg-gray-100 ring-1 ring-gray-300 font-bold' : 'font-semibold'} ${idx.perf_1w >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                        1W: {idx.perf_1w >= 0 ? '+' : ''}{idx.perf_1w}%
                                                     </span>
-                                                    <span className="text-gray-300 mx-1">/</span>
-                                                    <span className={idx.perf_1m >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
-                                                        {idx.perf_1m >= 0 ? '+' : ''}{idx.perf_1m}%
+                                                    <span className="text-gray-300 mx-1">·</span>
+                                                    <span className={`inline-block px-1.5 py-0.5 rounded ${timeframe === '1mo' ? 'bg-gray-100 ring-1 ring-gray-300 font-bold' : 'font-semibold'} ${idx.perf_1m >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                        1M: {idx.perf_1m >= 0 ? '+' : ''}{idx.perf_1m}%
                                                     </span>
                                                 </td>
 

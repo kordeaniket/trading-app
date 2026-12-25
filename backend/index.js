@@ -2367,89 +2367,53 @@ const fetchYahooData = async (symbol, interval) => {
 // API Endpoints
 
 const INDICES = [
-    { symbol: '^NSEI', name: 'Nifty 50' },
-    { symbol: '^NSEBANK', name: 'Banking (Nifty Bank)' },
-    { symbol: '^CNXPSUBANK', name: 'PSU Banks (Nifty PSU Bank)' },
-    { symbol: '^CNXFIN', name: 'Financial Services (Nifty Fin)' },
-    { symbol: '^CNXIT', name: 'Information Technology (Nifty IT)' },
-    { symbol: '^CNXPHARMA', name: 'Pharmaceuticals (Nifty Pharma)' },
-    { symbol: 'SEC_HEALTHCARE', name: 'Healthcare (Hospitals & Diagnostics)', isBasket: true },
-    { symbol: '^CNXAUTO', name: 'Automobile (Nifty Auto)' },
-    { symbol: 'SEC_AUTO_ANC', name: 'Auto Ancillary (Tyres & Parts)', isBasket: true },
-    { symbol: 'SEC_OIL_GAS', name: 'Oil & Gas (Refining & Distribution)', isBasket: true },
-    { symbol: '^CNXENERGY', name: 'Energy & Power (Nifty Energy)' },
-    { symbol: '^CNXMETAL', name: 'Metals (Steel, Aluminium, Zinc)' },
-    { symbol: 'SEC_MINING', name: 'Mining (Coal & Minerals)', isBasket: true },
-    { symbol: '^CNXFMCG', name: 'FMCG (Food & Personal Care)' },
-    { symbol: 'SEC_CONS_DUR', name: 'Consumer Durables & Appliances', isBasket: true },
-    { symbol: 'SEC_CONS_SRV', name: 'Consumer Services & Retail', isBasket: true },
-    { symbol: 'SEC_CAP_GOODS', name: 'Capital Goods & Engineering', isBasket: true },
-    { symbol: '^CNXINFRA', name: 'Infrastructure (Nifty Infra)' },
-    { symbol: 'SEC_CEMENT', name: 'Cement & Building Materials', isBasket: true },
-    { symbol: '^CNXREALTY', name: 'Realty (Nifty Realty)' },
-    { symbol: 'SEC_TELECOM', name: 'Telecom & Equipment', isBasket: true },
-    { symbol: 'SEC_CHEMICALS', name: 'Specialty Chemicals & Petrochem', isBasket: true },
-    { symbol: 'SEC_FERTILIZERS', name: 'Fertilizers & Agrochemicals', isBasket: true },
-    { symbol: 'SEC_TEXTILES', name: 'Textiles & Apparel', isBasket: true },
-    { symbol: 'SEC_DEFENCE', name: 'Defence & Aerospace', isBasket: true },
-    { symbol: 'SEC_AVIATION', name: 'Aviation & Airports', isBasket: true },
-    { symbol: 'SEC_LOGISTICS', name: 'Logistics, Shipping & Railways', isBasket: true },
-    { symbol: 'SEC_TOURISM', name: 'Tourism & Hospitality', isBasket: true },
-    { symbol: '^CNXMEDIA', name: 'Media & Entertainment' },
-    { symbol: 'SEC_PAPER_PKG', name: 'Paper & Packaging', isBasket: true },
-    { symbol: 'SEC_AGRI', name: 'Agriculture & Farm Equipment', isBasket: true },
-    { symbol: 'SEC_FOOD_PROC', name: 'Food Processing (Dairy & Sugar)', isBasket: true },
-    { symbol: 'SEC_ELEC_EQUIP', name: 'Electrical Equipment (Cables & Wires)', isBasket: true },
-    { symbol: 'SEC_IND_MFG', name: 'Industrial Manufacturing & Automation', isBasket: true },
-    { symbol: '^CNXCONSUM', name: 'Nifty Consumption' },
-    { symbol: '^CNXPSE', name: 'Nifty PSE' },
-    { symbol: '^NSEMDCP50', name: 'Nifty Midcap 50' },
-    { symbol: '^CNXSC', name: 'Nifty Smallcap 100' },
-    { symbol: 'GC=F', name: 'Gold (COMEX Futures)' },
-    { symbol: 'SI=F', name: 'Silver (COMEX Futures)' }
+    { symbol: '^CNXAUTO', name: 'Automobile and Auto Components' },
+    { symbol: 'SEC_CAP_GOODS', name: 'Capital Goods', isBasket: true },
+    { symbol: 'SEC_CHEMICALS', name: 'Chemicals', isBasket: true },
+    { symbol: 'SEC_CONSTRUCTION', name: 'Construction', isBasket: true },
+    { symbol: 'SEC_CONST_MAT', name: 'Construction Materials', isBasket: true },
+    { symbol: 'SEC_CONS_DUR', name: 'Consumer Durables', isBasket: true },
+    { symbol: 'SEC_CONS_SRV', name: 'Consumer Services', isBasket: true },
+    { symbol: 'SEC_DIVERSIFIED', name: 'Diversified', isBasket: true },
+    { symbol: '^CNXFMCG', name: 'Fast Moving Consumer Goods (FMCG)' },
+    { symbol: '^CNXFIN', name: 'Financial Services' },
+    { symbol: 'SEC_FOREST_MAT', name: 'Forest Materials', isBasket: true },
+    { symbol: 'SEC_HEALTHCARE', name: 'Healthcare', isBasket: true },
+    { symbol: 'SEC_INDUSTRIALS', name: 'Industrials', isBasket: true },
+    { symbol: '^CNXIT', name: 'Information Technology (IT)' },
+    { symbol: '^CNXMEDIA', name: 'Media Entertainment and Publication' },
+    { symbol: '^CNXMETAL', name: 'Metals and Mining' },
+    { symbol: 'SEC_OIL_GAS', name: 'Oil Gas and Consumable Fuels', isBasket: true },
+    { symbol: 'SEC_POWER', name: 'Power', isBasket: true },
+    { symbol: '^CNXREALTY', name: 'Realty' },
+    { symbol: 'SEC_SERVICES', name: 'Services', isBasket: true },
+    { symbol: 'SEC_TELECOM', name: 'Telecommunication', isBasket: true },
+    { symbol: 'SEC_TEXTILES', name: 'Textiles', isBasket: true }
 ];
 
 const SECTOR_CONSTITUENTS = {
-    '^NSEI': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBIN.NS", "INFY.NS", "LT.NS", "ITC.NS", "BAJFINANCE.NS", "M&M.NS", "TITAN.NS"],
-    '^NSEBANK': ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "KOTAKBANK.NS", "AXISBANK.NS", "INDUSINDBK.NS", "PNB.NS", "BANKBARODA.NS", "FEDERALBNK.NS", "IDFCFIRSTB.NS", "AUBANK.NS", "BANDHANBNK.NS"],
-    '^CNXPSUBANK': ["SBIN.NS", "PNB.NS", "BANKBARODA.NS", "CANBK.NS", "UNIONBANK.NS", "BANKINDIA.NS", "INDIANB.NS", "IOB.NS", "MAHABANK.NS", "UCOBANK.NS"],
-    '^CNXFIN': ["HDFCBANK.NS", "ICICIBANK.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "KOTAKBANK.NS", "AXISBANK.NS", "SBILIFE.NS", "HDFCLIFE.NS", "CHOLAFIN.NS", "PFC.NS", "RECLTD.NS", "MUTHOOTFIN.NS"],
-    '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "BSOFT.NS"],
-    '^CNXPHARMA': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "LUPIN.NS", "AUROPHARMA.NS", "TORNTPHARM.NS", "ZYDUSLIFE.NS", "BIOCON.NS", "GLENMARK.NS", "ALKEM.NS"],
-    'SEC_HEALTHCARE': ["APOLLOHOSP.NS", "MAXHEALTH.NS", "FORTIS.NS", "MEDANTA.NS", "NH.NS", "LALPATHLAB.NS", "METROPOLIS.NS", "ASTERDM.NS", "KIMS.NS", "POLYMED.NS"],
-    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS"],
-    'SEC_AUTO_ANC': ["MOTHERSON.NS", "BOSCHLTD.NS", "BHARATFORG.NS", "BALKRISIND.NS", "MRF.NS", "APOLLOTYRE.NS", "CEATLTD.NS", "EXIDEIND.NS", "ARE&M.NS", "ENDURANCE.NS", "SONACOMS.NS", "TIINDIA.NS"],
-    'SEC_OIL_GAS': ["RELIANCE.NS", "ONGC.NS", "BPCL.NS", "IOC.NS", "HINDPETRO.NS", "GAIL.NS", "OIL.NS", "IGL.NS", "MGL.NS", "GUJGASLTD.NS", "PETRONET.NS"],
-    '^CNXENERGY': ["RELIANCE.NS", "ONGC.NS", "NTPC.NS", "POWERGRID.NS", "BPCL.NS", "IOC.NS", "GAIL.NS", "TATAPOWER.NS", "ADANIGREEN.NS", "TORNTPOWER.NS"],
-    '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "NATIONALUM.NS", "VEDL.NS", "APLAPOLLO.NS", "RATNAMANI.NS"],
-    'SEC_MINING': ["COALINDIA.NS", "NMDC.NS", "HINDCOPPER.NS", "HINDZINC.NS", "VEDL.NS", "MOIL.NS", "GMDC.NS"],
-    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "UNITDSPR.NS", "PGHH.NS"],
-    'SEC_CONS_DUR': ["TITAN.NS", "HAVELLS.NS", "VOLTAS.NS", "BLUESTARCO.NS", "DIXON.NS", "CROMPTON.NS", "WHIRLPOOL.NS", "VGUARD.NS", "BATAINDIA.NS", "RELAXO.NS", "SYMPHONY.NS"],
-    'SEC_CONS_SRV': ["TRENT.NS", "ETERNAL.NS", "DMART.NS", "JUBLFOOD.NS", "DEVYANI.NS", "NYKAA.NS", "INDIAMART.NS", "IRCTC.NS", "SHOPERSTOP.NS", "SAPPHIRE.NS"],
-    'SEC_CAP_GOODS': ["LT.NS", "SIEMENS.NS", "ABB.NS", "CGPOWER.NS", "CUMMINSIND.NS", "BHEL.NS", "THERMAX.NS", "ELGIEQUIP.NS", "TRITURBINE.NS", "AIAENG.NS"],
-    '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "ADANIPORTS.NS", "IRB.NS", "KNRCON.NS", "RVNL.NS"],
-    'SEC_CEMENT': ["ULTRACEMCO.NS", "AMBUJACEM.NS", "SHREECEM.NS", "ACC.NS", "DALBHARAT.NS", "RAMCOCEM.NS", "JKCEMENT.NS", "INDIACEM.NS", "BIRLACORPN.NS"],
-    '^CNXREALTY': ["DLF.NS", "LODHA.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "PRESTIGE.NS", "PHOENIXLTD.NS", "BRIGADE.NS", "SOBHA.NS", "MAHLIFE.NS"],
-    'SEC_TELECOM': ["BHARTIARTL.NS", "INDUSTOWER.NS", "TATACOMM.NS", "IDEA.NS", "HFCL.NS", "ROUTE.NS", "TEJASNET.NS", "ITI.NS"],
-    'SEC_CHEMICALS': ["PIDILITIND.NS", "SRF.NS", "DEEPAKNTR.NS", "NAVINFLUOR.NS", "ATUL.NS", "CLEAN.NS", "TATACHEM.NS", "AARTIIND.NS", "VINATIORGA.NS", "LXCHEM.NS"],
-    'SEC_FERTILIZERS': ["COROMANDEL.NS", "CHAMBLFERT.NS", "DEEPAKFERT.NS", "GNFC.NS", "GSFC.NS", "FACT.NS", "RCF.NS", "PIIND.NS", "SUMICHEM.NS", "UPL.NS"],
-    'SEC_TEXTILES': ["PAGEIND.NS", "TRIDENT.NS", "KPRMILL.NS", "WELSPUNLIV.NS", "RAYMOND.NS", "VTL.NS", "ALOKINDS.NS", "ARVIND.NS", "GOCOLORS.NS"],
-    'SEC_DEFENCE': ["HAL.NS", "BEL.NS", "MAZDOCK.NS", "BDL.NS", "GRSE.NS", "COCHINSHIP.NS", "DATAPATTNS.NS", "MTARTECH.NS", "PARAS.NS"],
-    'SEC_AVIATION': ["INDIGO.NS", "SPICEJET.NS", "GMRAIRPORT.NS", "ADANIENT.NS"],
-    'SEC_LOGISTICS': ["CONCOR.NS", "DELHIVERY.NS", "BLUEDART.NS", "GESHIP.NS", "SCI.NS", "TCI.NS", "MAHLOG.NS", "RVNL.NS", "IRFC.NS", "GPPL.NS"],
-    'SEC_TOURISM': ["INDHOTEL.NS", "EIHOTEL.NS", "CHALET.NS", "LEMONTREE.NS", "IRCTC.NS", "EASEMYTRIP.NS", "THOMASCOOK.NS", "WONDERLA.NS"],
+    '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "MOTHERSON.NS", "BOSCHLTD.NS", "BHARATFORG.NS", "MRF.NS"],
+    'SEC_CAP_GOODS': ["LT.NS", "SIEMENS.NS", "ABB.NS", "CGPOWER.NS", "CUMMINSIND.NS", "BHEL.NS", "THERMAX.NS", "HAL.NS", "BEL.NS", "POLYCAB.NS"],
+    'SEC_CHEMICALS': ["PIDILITIND.NS", "SRF.NS", "DEEPAKNTR.NS", "NAVINFLUOR.NS", "ATUL.NS", "CLEAN.NS", "TATACHEM.NS", "AARTIIND.NS", "COROMANDEL.NS", "UPL.NS"],
+    'SEC_CONSTRUCTION': ["LT.NS", "RVNL.NS", "IRCON.NS", "NCC.NS", "KNRCON.NS", "PNCINFRA.NS", "NBCC.NS", "IRB.NS"],
+    'SEC_CONST_MAT': ["ULTRACEMCO.NS", "AMBUJACEM.NS", "SHREECEM.NS", "ACC.NS", "DALBHARAT.NS", "RAMCOCEM.NS", "JKCEMENT.NS", "GRASIM.NS"],
+    'SEC_CONS_DUR': ["TITAN.NS", "HAVELLS.NS", "VOLTAS.NS", "BLUESTARCO.NS", "DIXON.NS", "CROMPTON.NS", "WHIRLPOOL.NS", "VGUARD.NS", "BATAINDIA.NS", "KALYANKJIL.NS"],
+    'SEC_CONS_SRV': ["TRENT.NS", "ETERNAL.NS", "DMART.NS", "JUBLFOOD.NS", "DEVYANI.NS", "NYKAA.NS", "INDIAMART.NS", "IRCTC.NS", "INDHOTEL.NS", "NAUKRI.NS"],
+    'SEC_DIVERSIFIED': ["3MINDIA.NS", "GRASIM.NS", "GODREJIND.NS", "BALMLAWRIE.NS", "ADANIENT.NS", "DCMSHRIRAM.NS"],
+    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS"],
+    '^CNXFIN': ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "KOTAKBANK.NS", "AXISBANK.NS", "SBILIFE.NS", "HDFCLIFE.NS", "CHOLAFIN.NS", "PFC.NS", "RECLTD.NS"],
+    'SEC_FOREST_MAT': ["JKPAPER.NS", "TNPL.NS", "GREENPLY.NS", "CENTURYPLY.NS", "ABREL.NS", "SESHPAPER.NS", "ANDHRAPAP.NS"],
+    'SEC_HEALTHCARE': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "APOLLOHOSP.NS", "MAXHEALTH.NS", "FORTIS.NS", "LUPIN.NS", "TORNTPHARM.NS", "AUROPHARMA.NS"],
+    'SEC_INDUSTRIALS': ["SIEMENS.NS", "ABB.NS", "CUMMINSIND.NS", "TIMKEN.NS", "SKFINDIA.NS", "SCHAEFFLER.NS", "THERMAX.NS", "CARBORUNIV.NS", "AIAENG.NS", "KEI.NS"],
+    '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "KPITTECH.NS"],
     '^CNXMEDIA': ["ZEEL.NS", "SUNTV.NS", "PVRINOX.NS", "NAZARA.NS", "NETWORK18.NS", "SAREGAMA.NS", "TIPSINDLTD.NS"],
-    'SEC_PAPER_PKG': ["JKPAPER.NS", "WESTCOAST.NS", "TNPL.NS", "UFLEX.NS", "EPL.NS", "TCPLPACK.NS", "HUHTAMAKI.NS"],
-    'SEC_AGRI': ["ESCORTS.NS", "M&M.NS", "VSTTILLERS.NS", "KAVERI.NS", "BAYERCROP.NS", "RALLIS.NS", "AVANTIFEED.NS", "GODREJAGRO.NS"],
-    'SEC_FOOD_PROC': ["BRITANNIA.NS", "NESTLEIND.NS", "TATACONSUM.NS", "PATANJALI.NS", "BALRAMCHIN.NS", "EIDPARRY.NS", "TRIVENI.NS", "HATSUN.NS", "HERITGFOOD.NS", "KRBL.NS"],
-    'SEC_ELEC_EQUIP': ["POLYCAB.NS", "KEI.NS", "HAVELLS.NS", "FINCABLES.NS", "APARINDS.NS", "TRIL.NS", "VOLTAMP.NS", "BHEL.NS", "SIEMENS.NS"],
-    'SEC_IND_MFG': ["SIEMENS.NS", "ABB.NS", "CUMMINSIND.NS", "TIMKEN.NS", "SKFINDIA.NS", "SCHAEFFLER.NS", "THERMAX.NS", "CRAFTSMAN.NS", "CARBORUNIV.NS", "GRINDWELL.NS"],
-    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "BAJAJ-AUTO.NS"],
-    '^CNXPSE': ["NTPC.NS", "ONGC.NS", "COALINDIA.NS", "POWERGRID.NS", "BEL.NS", "HAL.NS", "PFC.NS", "RECLTD.NS", "BPCL.NS", "GAIL.NS", "BHEL.NS", "IRFC.NS"],
-    '^NSEMDCP50': ["PERSISTENT.NS", "COFORGE.NS", "MPHASIS.NS", "DIXON.NS", "POLYCAB.NS", "CUMMINSIND.NS", "FEDERALBNK.NS", "AUBANK.NS", "LUPIN.NS", "ASHOKLEY.NS", "VOLTAS.NS", "JUBLFOOD.NS"],
-    '^CNXSC': ["CDSL.NS", "BSE.NS", "MCX.NS", "KPITTECH.NS", "CYIENT.NS", "KEI.NS", "APARINDS.NS", "JBMA.NS", "GRANULES.NS", "LAURUSLABS.NS", "CASTROLIND.NS", "RADICO.NS"],
-    'GC=F': ["GOLDBEES.NS", "HDFCGOLD.NS", "SETFGOLD.NS", "TITAN.NS", "KALYANKJIL.NS", "MUTHOOTFIN.NS", "MANAPPURAM.NS"],
-    'SI=F': ["SILVERBEES.NS", "SILVERIETF.NS", "HINDZINC.NS", "VEDL.NS", "TITAN.NS"]
+    '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "NATIONALUM.NS", "VEDL.NS", "COALINDIA.NS", "NMDC.NS", "HINDZINC.NS"],
+    'SEC_OIL_GAS': ["RELIANCE.NS", "ONGC.NS", "BPCL.NS", "IOC.NS", "HINDPETRO.NS", "GAIL.NS", "OIL.NS", "IGL.NS", "MGL.NS", "PETRONET.NS"],
+    'SEC_POWER': ["NTPC.NS", "POWERGRID.NS", "TATAPOWER.NS", "ADANIPOWER.NS", "JSWENERGY.NS", "NHPC.NS", "TORNTPOWER.NS", "ADANIGREEN.NS"],
+    '^CNXREALTY': ["DLF.NS", "LODHA.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "PRESTIGE.NS", "PHOENIXLTD.NS", "BRIGADE.NS", "SOBHA.NS"],
+    'SEC_SERVICES': ["ADANIPORTS.NS", "INDIGO.NS", "CONCOR.NS", "DELHIVERY.NS", "BLUEDART.NS", "IRCTC.NS", "NAUKRI.NS", "QUESS.NS"],
+    'SEC_TELECOM': ["BHARTIARTL.NS", "INDUSTOWER.NS", "TATACOMM.NS", "IDEA.NS", "HFCL.NS", "ROUTE.NS", "TEJASNET.NS", "ITI.NS"],
+    'SEC_TEXTILES': ["PAGEIND.NS", "TRIDENT.NS", "KPRMILL.NS", "WELSPUNLIV.NS", "RAYMOND.NS", "VTL.NS", "ALOKINDS.NS", "ARVIND.NS"]
 };
 
 async function fetchSectorQuotes(idxObj, timeframe) {
@@ -2568,14 +2532,29 @@ function analyzeEmaTrend(quotes) {
 function calcPeriodReturns(dailyQuotes, timeframe = '1d') {
     const lastIdx = dailyQuotes.length - 1;
     const current = dailyQuotes[lastIdx].close;
-    const pct = (barsAgo) => {
+    const lastDateMs = dailyQuotes[lastIdx].date.getTime();
+
+    const pctFromBarsAgo = (barsAgo) => {
         const past = dailyQuotes[Math.max(0, lastIdx - barsAgo)].close;
         return past > 0 ? ((current - past) / past) * 100 : 0;
     };
 
-    const r1d = pct(1);
-    const r1w = pct(5);
-    const r1m = pct(21);
+    const pctFromDaysAgo = (calDays) => {
+        const targetMs = lastDateMs - calDays * 86400 * 1000;
+        let pastIdx = 0;
+        for (let i = lastIdx - 1; i >= 0; i--) {
+            if (dailyQuotes[i].date.getTime() <= targetMs) {
+                pastIdx = i;
+                break;
+            }
+        }
+        const past = dailyQuotes[pastIdx].close;
+        return past > 0 ? ((current - past) / past) * 100 : 0;
+    };
+
+    const r1d = pctFromBarsAgo(1);
+    const r1w = pctFromDaysAgo(7);
+    const r1m = pctFromDaysAgo(30);
     const activePerf = timeframe === '1mo' ? r1m : timeframe === '1wk' ? r1w : r1d;
 
     return {
