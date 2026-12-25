@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Target, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, LineChart } from 'lucide-react';
+import {
+    Target, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
+    Activity, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, LineChart, RefreshCw
+} from 'lucide-react';
 import { useChartPreview } from '../context/ChartPreviewContext';
 
 const StatCard = ({ title, value, subtext, icon: Icon, trend }) => (
@@ -24,7 +27,7 @@ const StatCard = ({ title, value, subtext, icon: Icon, trend }) => (
     </div>
 );
 
-const SectorStockDetails = ({ sector }) => {
+const SectorStockDetails = ({ sector, timeframe }) => {
     const { openChart } = useChartPreview();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -33,7 +36,7 @@ const SectorStockDetails = ({ sector }) => {
         const fetchStocks = async () => {
             setLoading(true);
             try {
-                const response = await fetch(`http://localhost:8000/api/scan-sector-stocks?sector=${sector}`);
+                const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/scan-sector-stocks?sector=${encodeURIComponent(sector)}&timeframe=${timeframe}`);
                 if (response.ok) {
                     const result = await response.json();
                     setData(result);
@@ -44,13 +47,13 @@ const SectorStockDetails = ({ sector }) => {
             setLoading(false);
         };
         fetchStocks();
-    }, [sector]);
+    }, [sector, timeframe]);
 
     if (loading) {
         return (
             <div className="flex justify-center items-center py-4">
                 <Activity className="w-4 h-4 text-indigo-500 animate-spin" />
-                <span className="ml-2 text-xs font-medium text-gray-500">Scanning Constituents...</span>
+                <span className="ml-2 text-xs font-medium text-gray-500">Scanning Constituents ({timeframe.toUpperCase()})...</span>
             </div>
         );
     }
@@ -64,28 +67,33 @@ const SectorStockDetails = ({ sector }) => {
                 {title}
             </h4>
             <div className="space-y-1.5">
-                {stocks.map(stock => (
-                    <div
-                        key={stock.symbol}
-                        onClick={() => openChart(stock.symbol, 'NSE', '1d')}
-                        className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-gray-200/70 hover:border-indigo-300 cursor-pointer transition-colors"
-                        title="Open Interactive Chart"
-                    >
-                        <div>
-                            <p className="font-semibold text-gray-900 text-xs flex items-center gap-1">
-                                {stock.symbol}
-                                <LineChart className="w-3 h-3 text-indigo-500" />
-                            </p>
-                            <p className="text-[10px] text-gray-400 tabular-nums">₹{stock.price}</p>
+                {stocks.map(stock => {
+                    const alpha = stock.activeAlpha ?? stock.alpha_1m ?? 0;
+                    return (
+                        <div
+                            key={stock.symbol}
+                            onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                            className="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-gray-200/70 hover:border-indigo-300 cursor-pointer transition-colors"
+                            title="Open Interactive Chart"
+                        >
+                            <div>
+                                <p className="font-semibold text-gray-900 text-xs flex items-center gap-1">
+                                    {stock.symbol}
+                                    <LineChart className="w-3 h-3 text-indigo-500" />
+                                </p>
+                                <p className="text-[10px] text-gray-400 tabular-nums">
+                                    ₹{stock.price} · EMA20: {stock.ema20 ?? '--'} · EMA50: {stock.ema50 ?? '--'}
+                                </p>
+                            </div>
+                            <div className="text-right tabular-nums">
+                                <p className={`text-xs font-bold ${alpha >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                    {alpha >= 0 ? '+' : ''}{alpha}% Alpha
+                                </p>
+                                <p className="text-[10px] text-gray-400 uppercase">{stock.trend}</p>
+                            </div>
                         </div>
-                        <div className="text-right tabular-nums">
-                            <p className={`text-xs font-bold ${stock.alpha_1m > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                {stock.alpha_1m > 0 ? '+' : ''}{stock.alpha_1m}%
-                            </p>
-                            <p className="text-[10px] text-gray-400 uppercase">{stock.trend}</p>
-                        </div>
-                    </div>
-                ))}
+                    );
+                })}
                 {stocks.length === 0 && <p className="text-xs text-gray-400">No stocks found.</p>}
             </div>
         </div>
@@ -103,17 +111,19 @@ const IndicesScanner = () => {
     const [data, setData] = useState([]);
     const [benchmark, setBenchmark] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [timeframe, setTimeframe] = useState('1d'); // '1d' | '1wk' | '1mo'
     const [filter, setFilter] = useState('ALL');
+    const [trendFilter, setTrendFilter] = useState('ALL');
     const [expandedSector, setExpandedSector] = useState(null);
 
-    const fetchIndices = async () => {
+    const fetchIndices = async (tf = timeframe) => {
         setLoading(true);
         try {
-            const response = await fetch(`http://localhost:8000/api/scan-indices?timeframe=1d`);
+            const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/scan-indices?timeframe=${tf}`);
             if (response.ok) {
                 const result = await response.json();
-                setData(result.data);
-                setBenchmark(result.benchmark);
+                setData(result.data || []);
+                setBenchmark(result.benchmark || null);
             }
         } catch (error) {
             console.error('Failed to fetch indices data', error);
@@ -122,14 +132,15 @@ const IndicesScanner = () => {
     };
 
     useEffect(() => {
-        fetchIndices();
-        const interval = setInterval(fetchIndices, 60000 * 5);
+        fetchIndices(timeframe);
+        const interval = setInterval(() => fetchIndices(timeframe), 60000 * 5);
         return () => clearInterval(interval);
-    }, []);
+    }, [timeframe]);
 
     const filteredData = data.filter(item => {
-        if (filter === 'ALL') return true;
-        return item.status === filter;
+        if (filter !== 'ALL' && item.status !== filter) return false;
+        if (trendFilter !== 'ALL' && item.trend !== trendFilter) return false;
+        return true;
     });
 
     const getStatusStyle = (status) => {
@@ -138,10 +149,12 @@ const IndicesScanner = () => {
     };
 
     const getTrendStyle = (trend) => {
-        if (trend === 'BULLISH') return 'bg-emerald-50 text-emerald-700';
-        if (trend === 'BEARISH') return 'bg-rose-50 text-rose-700';
-        return 'bg-gray-100 text-gray-600';
+        if (trend === 'BULLISH') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (trend === 'BEARISH') return 'bg-rose-50 text-rose-700 border-rose-200';
+        return 'bg-gray-100 text-gray-600 border-gray-200';
     };
+
+    const tfLabel = timeframe === '1d' ? '1D' : timeframe === '1wk' ? '1W' : '1M';
 
     return (
         <div className="p-3 md:p-4 max-w-[1440px] mx-auto font-sans text-gray-900">
@@ -152,44 +165,90 @@ const IndicesScanner = () => {
                     </div>
                     <div>
                         <h1 className="text-base md:text-lg font-bold text-gray-900 tracking-tight">Sectoral Indices</h1>
-                        <p className="text-gray-500 text-[11px]">Sector outperformance vs NIFTY 50 benchmark</p>
+                        <p className="text-gray-500 text-[11px]">
+                            {tfLabel} EMA (9 / 20 / 50 / 200) &amp; Alpha vs NIFTY 50
+                        </p>
                     </div>
                 </div>
 
-                <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 overflow-x-auto">
-                    {['ALL', 'OUTPERFORMING', 'UNDERPERFORMING'].map((f) => (
-                        <button
-                            key={f}
-                            onClick={() => setFilter(f)}
-                            className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors whitespace-nowrap ${filter === f
-                                ? 'bg-white text-indigo-700 shadow-sm'
-                                : 'text-gray-500 hover:text-gray-900'
-                            }`}
-                        >
-                            {f}
-                        </button>
-                    ))}
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* 1D / 1W / 1M Timeframe Filter */}
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+                        {[
+                            { id: '1d', label: '1D' },
+                            { id: '1wk', label: '1W' },
+                            { id: '1mo', label: '1M' }
+                        ].map((tf) => (
+                            <button
+                                key={tf.id}
+                                onClick={() => setTimeframe(tf.id)}
+                                className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors ${timeframe === tf.id
+                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                    : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                            >
+                                {tf.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 overflow-x-auto">
+                        {['ALL', 'OUTPERFORMING', 'UNDERPERFORMING'].map((f) => (
+                            <button
+                                key={f}
+                                onClick={() => setFilter(f)}
+                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors whitespace-nowrap ${filter === f
+                                    ? 'bg-white text-indigo-700 shadow-sm'
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                {f}
+                            </button>
+                        ))}
+                    </div>
+
+                    <select
+                        value={trendFilter}
+                        onChange={(e) => setTrendFilter(e.target.value)}
+                        className="bg-gray-100 border border-gray-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-gray-700 outline-none cursor-pointer"
+                    >
+                        <option value="ALL">All EMA Trends</option>
+                        <option value="BULLISH">Bullish EMA</option>
+                        <option value="BEARISH">Bearish EMA</option>
+                        <option value="SIDEWAYS">Sideways</option>
+                    </select>
+
+                    <button
+                        onClick={() => fetchIndices(timeframe)}
+                        disabled={loading}
+                        className="flex items-center gap-1.5 bg-gray-900 hover:bg-black text-white px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
                 </div>
             </header>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                 <StatCard
-                    title="Benchmark"
+                    title={`Benchmark (${tfLabel})`}
                     value={benchmark?.name || 'NIFTY 50'}
-                    subtext={`Price: ₹${benchmark?.price || 0}`}
+                    subtext={`₹${benchmark?.price || 0} · EMA20: ${benchmark?.ema20 ?? '--'} · EMA50: ${benchmark?.ema50 ?? '--'}`}
                     icon={Target}
                 />
                 <StatCard
-                    title="Nifty 1W Return"
-                    value={`${benchmark?.perf_1w > 0 ? '+' : ''}${benchmark?.perf_1w?.toFixed(2) || 0}%`}
-                    icon={benchmark?.perf_1w > 0 ? TrendingUp : TrendingDown}
-                    trend={benchmark?.perf_1w > 0 ? 'up' : 'down'}
+                    title="Nifty 1D / 1W Return"
+                    value={`${(benchmark?.perf_1d ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1d ?? 0}% (1D)`}
+                    subtext={`1W: ${(benchmark?.perf_1w ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1w ?? 0}%`}
+                    icon={(benchmark?.perf_1d ?? 0) >= 0 ? TrendingUp : TrendingDown}
+                    trend={(benchmark?.perf_1d ?? 0) >= 0 ? 'up' : 'down'}
                 />
                 <StatCard
-                    title="Nifty 1M Return"
-                    value={`${benchmark?.perf_1m > 0 ? '+' : ''}${benchmark?.perf_1m?.toFixed(2) || 0}%`}
-                    icon={benchmark?.perf_1m > 0 ? TrendingUp : TrendingDown}
-                    trend={benchmark?.perf_1m > 0 ? 'up' : 'down'}
+                    title="Nifty 1M Return & EMA Trend"
+                    value={`${(benchmark?.perf_1m ?? 0) >= 0 ? '+' : ''}${benchmark?.perf_1m ?? 0}%`}
+                    subtext={`Trend: ${benchmark?.trend || '--'} · EMA200: ${benchmark?.ema200 ?? '--'}`}
+                    icon={(benchmark?.perf_1m ?? 0) >= 0 ? TrendingUp : TrendingDown}
+                    trend={(benchmark?.perf_1m ?? 0) >= 0 ? 'up' : 'down'}
                 />
             </div>
 
@@ -197,76 +256,98 @@ const IndicesScanner = () => {
                 {loading ? (
                     <div className="flex justify-center items-center py-14 text-gray-500">
                         <Activity className="w-5 h-5 animate-spin text-indigo-600" />
-                        <span className="ml-2 text-xs font-semibold">Analyzing Indices Data...</span>
+                        <span className="ml-2 text-xs font-semibold">Calculating {tfLabel} EMAs &amp; Sector Alpha...</span>
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="border-b border-gray-200 bg-gray-50/70">
-                                    <th className="py-2.5 px-3.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Index</th>
-                                    <th className="py-2.5 px-3.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Status / Alpha (1M)</th>
-                                    <th className="py-2.5 px-3.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Trend</th>
-                                    <th className="py-2.5 px-3.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider text-right">Price</th>
+                                <tr className="border-b border-gray-200 bg-gray-50/70 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                                    <th className="py-2.5 px-3.5">Index</th>
+                                    <th className="py-2.5 px-3.5">Status / {tfLabel} Alpha</th>
+                                    <th className="py-2.5 px-3.5">EMA Trend</th>
+                                    <th className="py-2.5 px-3.5 text-right">EMA 20 / 50 / 200</th>
+                                    <th className="py-2.5 px-3.5 text-right">1D / 1W / 1M</th>
+                                    <th className="py-2.5 px-3.5 text-right">Price</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filteredData.map((idx) => (
-                                    <React.Fragment key={idx.symbol}>
-                                        <tr
-                                            onClick={() => setExpandedSector(expandedSector === idx.symbol ? null : idx.symbol)}
-                                            className={`hover:bg-gray-50 transition-colors cursor-pointer ${expandedSector === idx.symbol ? 'bg-indigo-50/40' : ''}`}
-                                        >
-                                            <td className="py-2.5 px-3.5">
-                                                <div className="flex items-center gap-2.5">
-                                                    <div className={`w-7 h-7 rounded-md flex items-center justify-center border ${expandedSector === idx.symbol ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-gray-50 text-gray-400 border-gray-200'}`}>
-                                                        {expandedSector === idx.symbol ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            <tbody className="divide-y divide-gray-100 tabular-nums">
+                                {filteredData.map((idx) => {
+                                    const activeAlpha = idx.activeAlpha ?? idx.alpha_1m ?? 0;
+                                    return (
+                                        <React.Fragment key={idx.symbol}>
+                                            <tr
+                                                onClick={() => setExpandedSector(expandedSector === idx.symbol ? null : idx.symbol)}
+                                                className={`hover:bg-gray-50 transition-colors cursor-pointer ${expandedSector === idx.symbol ? 'bg-indigo-50/40' : ''}`}
+                                            >
+                                                <td className="py-2.5 px-3.5">
+                                                    <div className="flex items-center gap-2.5">
+                                                        <div className={`w-7 h-7 rounded-md flex items-center justify-center border ${expandedSector === idx.symbol ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-gray-50 text-gray-400 border-gray-200'}`}>
+                                                            {expandedSector === idx.symbol ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                                        </div>
+                                                        <div>
+                                                            <h3 className="font-semibold text-xs text-gray-900">{idx.name}</h3>
+                                                            <p className="text-[10px] text-gray-400">{idx.symbol}</p>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <h3 className="font-semibold text-xs text-gray-900">{idx.name}</h3>
-                                                        <p className="text-[10px] text-gray-400">{idx.symbol}</p>
+                                                </td>
+
+                                                <td className="py-2.5 px-3.5">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusStyle(idx.status)}`}>
+                                                            {idx.status}
+                                                        </span>
+                                                        <span className={`text-xs font-semibold ${activeAlpha >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                            {activeAlpha >= 0 ? '+' : ''}{activeAlpha}%
+                                                        </span>
                                                     </div>
-                                                </div>
-                                            </td>
+                                                </td>
 
-                                            <td className="py-2.5 px-3.5">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusStyle(idx.status)}`}>
-                                                        {idx.status}
+                                                <td className="py-2.5 px-3.5">
+                                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-semibold uppercase ${getTrendStyle(idx.trend)}`}>
+                                                        {idx.trend === 'BULLISH' ? <TrendingUp className="w-3 h-3" /> : idx.trend === 'BEARISH' ? <TrendingDown className="w-3 h-3" /> : <Activity className="w-3 h-3" />}
+                                                        {idx.trend}
                                                     </span>
-                                                    <span className={`text-xs font-semibold tabular-nums ${idx.alpha_1m > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                        {idx.alpha_1m > 0 ? '+' : ''}{idx.alpha_1m}%
+                                                    <p className="text-[10px] text-gray-400 mt-0.5">{idx.emaAlignment}</p>
+                                                </td>
+
+                                                <td className="py-2.5 px-3.5 text-right text-[11px] text-gray-600">
+                                                    <div>20: <strong className="text-gray-900">{idx.ema20 ?? '--'}</strong> · 50: <strong className="text-gray-900">{idx.ema50 ?? '--'}</strong></div>
+                                                    <div className="text-[10px] text-gray-400">200: {idx.ema200 ?? '--'}</div>
+                                                </td>
+
+                                                <td className="py-2.5 px-3.5 text-right text-[11px]">
+                                                    <span className={idx.perf_1d >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
+                                                        {idx.perf_1d >= 0 ? '+' : ''}{idx.perf_1d}%
                                                     </span>
-                                                </div>
-                                            </td>
+                                                    <span className="text-gray-300 mx-1">/</span>
+                                                    <span className={idx.perf_1w >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
+                                                        {idx.perf_1w >= 0 ? '+' : ''}{idx.perf_1w}%
+                                                    </span>
+                                                    <span className="text-gray-300 mx-1">/</span>
+                                                    <span className={idx.perf_1m >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
+                                                        {idx.perf_1m >= 0 ? '+' : ''}{idx.perf_1m}%
+                                                    </span>
+                                                </td>
 
-                                            <td className="py-2.5 px-3.5">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${getTrendStyle(idx.trend)}`}>
-                                                    {idx.trend === 'BULLISH' ? <TrendingUp className="w-3 h-3" /> : idx.trend === 'BEARISH' ? <TrendingDown className="w-3 h-3" /> : <Activity className="w-3 h-3" />}
-                                                    {idx.trend}
-                                                </span>
-                                            </td>
-
-                                            <td className="py-2.5 px-3.5 text-right tabular-nums">
-                                                <div className="font-bold text-xs text-gray-900">₹{idx.price}</div>
-                                                <div className={`text-[10px] font-semibold ${idx.perf_1w > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                    1W: {idx.perf_1w > 0 ? '+' : ''}{idx.perf_1w}%
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        {expandedSector === idx.symbol && (
-                                            <tr>
-                                                <td colSpan="4" className="px-3.5 pb-2">
-                                                    <SectorStockDetails sector={idx.symbol} />
+                                                <td className="py-2.5 px-3.5 text-right">
+                                                    <div className="font-bold text-xs text-gray-900">₹{idx.price}</div>
                                                 </td>
                                             </tr>
-                                        )}
-                                    </React.Fragment>
-                                ))}
+                                            {expandedSector === idx.symbol && (
+                                                <tr>
+                                                    <td colSpan={6} className="px-3.5 pb-2">
+                                                        <SectorStockDetails sector={idx.symbol} timeframe={timeframe} />
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                })}
 
                                 {filteredData.length === 0 && (
                                     <tr>
-                                        <td colSpan="4" className="py-10 text-center text-xs text-gray-400 font-medium">
+                                        <td colSpan={6} className="py-10 text-center text-xs text-gray-400 font-medium">
                                             No indices found for the selected filter.
                                         </td>
                                     </tr>

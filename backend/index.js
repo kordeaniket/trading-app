@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws';
 import { searchMarketStocks, getMarketChartData } from './marketDataService.js';
 import { detectCupAndHandle, analyzeBenchmarkRegime } from './cupHandleEngine.js';
 import { runUniverseBacktest } from './cupHandleBacktester.js';
-import { evaluateOptionMomentum } from './optionMomentumEngine.js';
+import { evaluateOptionMomentum, calcEMA as calcAccurateEMA } from './optionMomentumEngine.js';
 import { NSE_FNO_UNIVERSE, getActiveBrokerProvider, fetchStockMomentumBundle } from './nseOptionsProvider.js';
 import { runOptionMomentumBacktest } from './optionMomentumBacktester.js';
 
@@ -2286,6 +2286,7 @@ const fetchYahooData = async (symbol, interval) => {
 // API Endpoints
 
 const INDICES = [
+    { symbol: '^NSEI', name: 'Nifty 50' },
     { symbol: '^NSEBANK', name: 'Nifty Bank' },
     { symbol: '^CNXIT', name: 'Nifty IT' },
     { symbol: '^CNXAUTO', name: 'Nifty Auto' },
@@ -2297,103 +2298,203 @@ const INDICES = [
     { symbol: '^CNXINFRA', name: 'Nifty Infra' },
     { symbol: '^CNXREALTY', name: 'Nifty Realty' },
     { symbol: '^CNXFIN', name: 'Nifty Fin Service' },
-    { symbol: '^CNXCONSUM', name: 'Nifty Consumption' }
+    { symbol: '^CNXCONSUM', name: 'Nifty Consumption' },
+    { symbol: '^CNXMEDIA', name: 'Nifty Media' },
+    { symbol: '^CNXPSE', name: 'Nifty PSE' },
+    { symbol: '^CNXCMDT', name: 'Nifty Commodities' },
+    { symbol: '^CNXMNC', name: 'Nifty MNC' },
+    { symbol: '^CNXSERVICE', name: 'Nifty Services' },
+    { symbol: '^NSEMDCP50', name: 'Nifty Midcap 50' },
+    { symbol: '^CNXSC', name: 'Nifty Smallcap 100' },
+    { symbol: '^CNX100', name: 'Nifty 100' },
+    { symbol: '^CNX200', name: 'Nifty 200' },
+    { symbol: '^CNX500', name: 'Nifty 500' },
+    { symbol: 'GC=F', name: 'Gold (COMEX Futures)' },
+    { symbol: 'SI=F', name: 'Silver (COMEX Futures)' }
 ];
 
 const SECTOR_CONSTITUENTS = {
-    '^NSEBANK': ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "KOTAKBANK.NS", "AXISBANK.NS", "INDUSINDBK.NS", "PNB.NS", "BOB.NS", "FEDERALBNK.NS", "IDFCFIRSTB.NS", "AUBANK.NS", "BANDHANBNK.NS"],
+    '^NSEI': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBIN.NS", "INFY.NS", "LT.NS", "ITC.NS", "BAJFINANCE.NS", "M&M.NS", "TITAN.NS"],
+    '^NSEBANK': ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "KOTAKBANK.NS", "AXISBANK.NS", "INDUSINDBK.NS", "PNB.NS", "BANKBARODA.NS", "FEDERALBNK.NS", "IDFCFIRSTB.NS", "AUBANK.NS", "BANDHANBNK.NS"],
     '^CNXIT': ["TCS.NS", "INFY.NS", "HCLTECH.NS", "WIPRO.NS", "TECHM.NS", "LTIM.NS", "COFORGE.NS", "PERSISTENT.NS", "MPHASIS.NS", "BSOFT.NS"],
     '^CNXAUTO': ["M&M.NS", "MARUTI.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TVSMOTOR.NS", "ASHOKLEY.NS", "ESCORTS.NS", "BOSCHLTD.NS", "TIINDIA.NS", "MOTHERSON.NS"],
-    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "MCDOWELL-N.NS", "PGHH.NS", "RADICO.NS"],
+    '^CNXFMCG': ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS", "BRITANNIA.NS", "TATACONSUM.NS", "GODREJCP.NS", "DABUR.NS", "MARICO.NS", "COLPAL.NS", "UBL.NS", "UNITDSPR.NS", "PGHH.NS", "RADICO.NS"],
     '^CNXMETAL': ["TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "JINDALSTEL.NS", "SAIL.NS", "COALINDIA.NS", "NMDC.NS", "NATIONALUM.NS", "VEDL.NS", "APLAPOLLO.NS"],
     '^CNXPHARMA': ["SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "LUPIN.NS", "AUROPHARMA.NS", "TORNTPHARM.NS", "ZYDUSLIFE.NS", "BIOCON.NS", "GLENMARK.NS", "ALKEM.NS"],
     '^CNXENERGY': ["RELIANCE.NS", "ONGC.NS", "NTPC.NS", "POWERGRID.NS", "BPCL.NS", "IOC.NS", "GAIL.NS", "TATAPOWER.NS", "ADANIGREEN.NS", "ADANIENT.NS"],
-    '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "GMRINFRA.NS", "IRB.NS", "KNRCON.NS", "PNCINFRA.NS"],
+    '^CNXINFRA': ["LT.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "SHREECEM.NS", "DLF.NS", "ADANIPORTS.NS", "IRB.NS", "KNRCON.NS", "RVNL.NS"],
     '^CNXREALTY': ["DLF.NS", "LODHA.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "PRESTIGE.NS", "PHOENIXLTD.NS", "BRIGADE.NS", "SOBHA.NS", "MAHLIFE.NS"],
-    '^CNXPSUBANK': ["SBIN.NS", "PNB.NS", "BOB.NS", "CANBK.NS", "UNIONBANK.NS", "BANKINDIA.NS", "INDIANB.NS", "IOB.NS", "MAHABANK.NS", "UCOBANK.NS"],
+    '^CNXPSUBANK': ["SBIN.NS", "PNB.NS", "BANKBARODA.NS", "CANBK.NS", "UNIONBANK.NS", "BANKINDIA.NS", "INDIANB.NS", "IOB.NS", "MAHABANK.NS", "UCOBANK.NS"],
     '^CNXFIN': ["HDFCBANK.NS", "ICICIBANK.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "KOTAKBANK.NS", "AXISBANK.NS", "SBILIFE.NS", "HDFCLIFE.NS", "CHOLAFIN.NS", "PFC.NS", "RECLTD.NS", "MUTHOOTFIN.NS"],
-    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "TATAMOTORS.NS"]
+    '^CNXCONSUM': ["ITC.NS", "HINDUNILVR.NS", "TITAN.NS", "ASIANPAINT.NS", "MARUTI.NS", "NESTLEIND.NS", "M&M.NS", "BRITANNIA.NS", "TRENT.NS", "TATAMOTORS.NS"],
+    '^CNXMEDIA': ["ZEEL.NS", "SUNTV.NS", "PVRINOX.NS", "NAZARA.NS", "TV18BRDCST.NS", "NETWORK18.NS", "SAREGAMA.NS", "TIPSINDLTD.NS"],
+    '^CNXPSE': ["NTPC.NS", "ONGC.NS", "COALINDIA.NS", "POWERGRID.NS", "BEL.NS", "HAL.NS", "PFC.NS", "RECLTD.NS", "BPCL.NS", "GAIL.NS", "BHEL.NS", "IRFC.NS"],
+    '^CNXCMDT': ["RELIANCE.NS", "TATASTEEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "ULTRACEMCO.NS", "GRASIM.NS", "COALINDIA.NS", "ONGC.NS", "VEDL.NS", "AMBUJACEM.NS"],
+    '^CNXMNC': ["HINDUNILVR.NS", "NESTLEIND.NS", "MARUTI.NS", "BRITANNIA.NS", "SIEMENS.NS", "ABB.NS", "BOSCHLTD.NS", "COLPAL.NS", "CUMMINSIND.NS", "PGHH.NS"],
+    '^CNXSERVICE': ["HDFCBANK.NS", "ICICIBANK.NS", "TCS.NS", "INFY.NS", "BHARTIARTL.NS", "SBIN.NS", "BAJFINANCE.NS", "AXISBANK.NS", "KOTAKBANK.NS", "INDIGO.NS"],
+    '^NSEMDCP50': ["PERSISTENT.NS", "COFORGE.NS", "MPHASIS.NS", "DIXON.NS", "POLYCAB.NS", "CUMMINSIND.NS", "FEDERALBNK.NS", "AUBANK.NS", "LUPIN.NS", "ASHOKLEY.NS", "VOLTAS.NS", "JUBLFOOD.NS"],
+    '^CNXSC': ["CDSL.NS", "BSE.NS", "MCX.NS", "KPITTECH.NS", "CYIENT.NS", "KEI.NS", "APARINDS.NS", "JBMA.NS", "GRANULES.NS", "LAURUSLABS.NS", "CASTROLIND.NS", "RADICO.NS"],
+    '^CNX100': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBIN.NS", "INFY.NS", "LT.NS", "ITC.NS", "HAL.NS", "BEL.NS", "TRENT.NS"],
+    '^CNX200': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "DIXON.NS", "POLYCAB.NS", "PERSISTENT.NS", "COFORGE.NS", "CHOLAFIN.NS", "MAXHEALTH.NS", "SUZLON.NS", "RVNL.NS"],
+    '^CNX500': ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "DIXON.NS", "TRENT.NS", "HAL.NS", "BEL.NS", "MAZDOCK.NS", "BSE.NS", "CDSL.NS", "MCX.NS"],
+    'GC=F': ["GOLDBEES.NS", "HDFCGOLD.NS", "SETFGOLD.NS", "TITAN.NS", "KALYANKJIL.NS", "MUTHOOTFIN.NS", "MANAPPURAM.NS"],
+    'SI=F': ["SILVERBEES.NS", "SILVERIETF.NS", "HINDZINC.NS", "VEDL.NS", "TITAN.NS"]
 };
+
+function analyzeEmaTrend(quotes) {
+    const closes = quotes.map(q => q.close);
+    const currentPrice = closes[closes.length - 1];
+    const ema9Arr = calcAccurateEMA(closes, 9);
+    const ema20Arr = calcAccurateEMA(closes, 20);
+    const ema50Arr = calcAccurateEMA(closes, Math.min(50, closes.length));
+    const ema200Arr = closes.length >= 200 ? calcAccurateEMA(closes, 200) : [];
+
+    const ema9 = ema9Arr[ema9Arr.length - 1];
+    const ema20 = ema20Arr[ema20Arr.length - 1];
+    const ema50 = ema50Arr[ema50Arr.length - 1];
+    const ema200 = ema200Arr.length ? ema200Arr[ema200Arr.length - 1] : null;
+
+    let trend = 'SIDEWAYS';
+    if (ema9 !== null && ema20 !== null && ema50 !== null) {
+        if (currentPrice > ema20 && ema9 > ema20 && ema20 > ema50) trend = 'BULLISH';
+        else if (currentPrice < ema20 && ema9 < ema20 && ema20 < ema50) trend = 'BEARISH';
+    } else if (ema20 !== null) {
+        if (currentPrice > ema20) trend = 'BULLISH';
+        else if (currentPrice < ema20) trend = 'BEARISH';
+    }
+
+    const emaAlignment =
+        ema20 !== null && ema50 !== null
+            ? (currentPrice > ema20 && ema20 > ema50 && (ema200 === null || ema50 > ema200)
+                ? 'STRONG_BULL'
+                : currentPrice < ema20 && ema20 < ema50 && (ema200 === null || ema50 < ema200)
+                    ? 'STRONG_BEAR'
+                    : currentPrice > ema20 ? 'ABOVE_EMA20' : 'BELOW_EMA20')
+            : 'NEUTRAL';
+
+    return {
+        trend,
+        emaAlignment,
+        ema9: ema9 !== null ? parseFloat(ema9.toFixed(2)) : null,
+        ema20: ema20 !== null ? parseFloat(ema20.toFixed(2)) : null,
+        ema50: ema50 !== null ? parseFloat(ema50.toFixed(2)) : null,
+        ema200: ema200 !== null ? parseFloat(ema200.toFixed(2)) : null
+    };
+}
+
+function calcPeriodReturns(quotes, timeframe = '1d') {
+    const lastIdx = quotes.length - 1;
+    const current = quotes[lastIdx].close;
+    const pct = (barsAgo) => {
+        const past = quotes[Math.max(0, lastIdx - barsAgo)].close;
+        return past > 0 ? ((current - past) / past) * 100 : 0;
+    };
+
+    if (timeframe === '1wk') {
+        const r1w = pct(1);
+        const r1m = pct(4);
+        return {
+            currentPrice: current,
+            perf_1d: parseFloat(pct(1).toFixed(2)),
+            perf_1w: parseFloat(r1w.toFixed(2)),
+            perf_1m: parseFloat(r1m.toFixed(2)),
+            activePerf: parseFloat(r1w.toFixed(2))
+        };
+    }
+    if (timeframe === '1mo') {
+        const r1m = pct(1);
+        const r3m = pct(3);
+        return {
+            currentPrice: current,
+            perf_1d: parseFloat(pct(1).toFixed(2)),
+            perf_1w: parseFloat(r3m.toFixed(2)),
+            perf_1m: parseFloat(r1m.toFixed(2)),
+            activePerf: parseFloat(r1m.toFixed(2))
+        };
+    }
+    // 1d
+    const r1d = pct(1);
+    const r1w = pct(5);
+    const r1m = pct(20);
+    return {
+        currentPrice: current,
+        perf_1d: parseFloat(r1d.toFixed(2)),
+        perf_1w: parseFloat(r1w.toFixed(2)),
+        perf_1m: parseFloat(r1m.toFixed(2)),
+        activePerf: parseFloat(r1d.toFixed(2))
+    };
+}
 
 app.get('/api/scan-indices', async (req, res) => {
     try {
-        const timeframe = req.query.timeframe || '1d';
+        const timeframe = ['1d', '1wk', '1mo'].includes(req.query.timeframe) ? req.query.timeframe : '1d';
 
-        // Fetch Nifty 50 Benchmark
+        // Fetch Nifty 50 Benchmark on selected timeframe
         const niftyData = await fetchYahooData('^NSEI', timeframe);
         if (!niftyData || niftyData.length < 20) {
             return res.status(500).json({ status: 'error', message: 'Failed to fetch NIFTY benchmark data' });
         }
 
-        const closeCurrent = (quotes) => quotes[quotes.length - 1].close;
-        const closePast = (quotes, periodsAgo) => quotes[Math.max(0, quotes.length - 1 - periodsAgo)].close;
-
-        const calcReturn = (quotes, periodsAgo) => {
-            const current = closeCurrent(quotes);
-            const past = closePast(quotes, periodsAgo);
-            return ((current - past) / past) * 100;
-        };
-
-        const niftyReturns = {
-            r5: calcReturn(niftyData, 5),
-            r20: calcReturn(niftyData, 20),
-            currentPrice: closeCurrent(niftyData)
-        };
-
+        const niftyRet = calcPeriodReturns(niftyData, timeframe);
+        const niftyEma = analyzeEmaTrend(niftyData);
         const results = [];
 
-        for (const idx of INDICES) {
-            const data = await fetchYahooData(idx.symbol, timeframe);
-            if (!data || data.length < 20) continue;
+        const batchSize = 6;
+        for (let i = 0; i < INDICES.length; i += batchSize) {
+            const batch = INDICES.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (idx) => {
+                const data = await fetchYahooData(idx.symbol, timeframe);
+                if (!data || data.length < 20) return;
 
-            const currentPrice = closeCurrent(data);
-            const r5 = calcReturn(data, 5);
-            const r20 = calcReturn(data, 20);
+                const ret = calcPeriodReturns(data, timeframe);
+                const emaInfo = analyzeEmaTrend(data);
 
-            // Relative Performance (Alpha)
-            const alpha5 = r5 - niftyReturns.r5;
-            const alpha20 = r20 - niftyReturns.r20;
+                const alpha_1d = parseFloat((ret.perf_1d - niftyRet.perf_1d).toFixed(2));
+                const alpha_1w = parseFloat((ret.perf_1w - niftyRet.perf_1w).toFixed(2));
+                const alpha_1m = parseFloat((ret.perf_1m - niftyRet.perf_1m).toFixed(2));
+                const activeAlpha = parseFloat((ret.activePerf - niftyRet.activePerf).toFixed(2));
 
-            const outperforming = alpha20 > 0;
-            const status = outperforming ? 'OUTPERFORMING' : 'UNDERPERFORMING';
+                const status = activeAlpha >= 0 ? 'OUTPERFORMING' : 'UNDERPERFORMING';
 
-            // Trend analysis
-            const closes = data.map(q => q.close);
-            const sma20 = calculateSMA(closes, 20);
-            const sma50 = calculateSMA(closes, Math.min(50, closes.length));
-            const lastSMA20 = sma20[sma20.length - 1];
-            const lastSMA50 = sma50[sma50.length - 1];
-
-            const trend = currentPrice > lastSMA20 && lastSMA20 > lastSMA50 ? 'BULLISH' :
-                currentPrice < lastSMA20 && lastSMA20 < lastSMA50 ? 'BEARISH' : 'SIDEWAYS';
-
-            results.push({
-                symbol: idx.symbol,
-                name: idx.name,
-                price: parseFloat(currentPrice.toFixed(2)),
-                trend,
-                status,
-                perf_1w: parseFloat(r5.toFixed(2)),
-                perf_1m: parseFloat(r20.toFixed(2)),
-                alpha_1w: parseFloat(alpha5.toFixed(2)),
-                alpha_1m: parseFloat(alpha20.toFixed(2))
-            });
-
-            // Small delay to prevent rate limiting
-            await new Promise(r => setTimeout(r, 200));
+                results.push({
+                    symbol: idx.symbol,
+                    name: idx.name,
+                    timeframe,
+                    price: parseFloat(ret.currentPrice.toFixed(2)),
+                    trend: emaInfo.trend,
+                    emaAlignment: emaInfo.emaAlignment,
+                    ema9: emaInfo.ema9,
+                    ema20: emaInfo.ema20,
+                    ema50: emaInfo.ema50,
+                    ema200: emaInfo.ema200,
+                    status,
+                    perf_1d: ret.perf_1d,
+                    perf_1w: ret.perf_1w,
+                    perf_1m: ret.perf_1m,
+                    alpha_1d,
+                    alpha_1w,
+                    alpha_1m,
+                    activeAlpha
+                });
+            }));
         }
 
-        // Sort by alpha_1m (highest outperformance first)
-        results.sort((a, b) => b.alpha_1m - a.alpha_1m);
+        results.sort((a, b) => b.activeAlpha - a.activeAlpha);
 
         res.json({
             status: 'success',
+            timeframe,
             benchmark: {
                 symbol: '^NSEI',
                 name: 'NIFTY 50',
-                price: parseFloat(niftyReturns.currentPrice.toFixed(2)),
-                perf_1w: parseFloat(niftyReturns.r5.toFixed(2)),
-                perf_1m: parseFloat(niftyReturns.r20.toFixed(2))
+                price: parseFloat(niftyRet.currentPrice.toFixed(2)),
+                trend: niftyEma.trend,
+                ema20: niftyEma.ema20,
+                ema50: niftyEma.ema50,
+                ema200: niftyEma.ema200,
+                perf_1d: niftyRet.perf_1d,
+                perf_1w: niftyRet.perf_1w,
+                perf_1m: niftyRet.perf_1m
             },
             data: results
         });
@@ -2403,10 +2504,11 @@ app.get('/api/scan-indices', async (req, res) => {
         res.status(500).json({ status: 'error', message: e.message });
     }
 });
+
 app.get('/api/scan-sector-stocks', async (req, res) => {
     try {
         const sectorSymbol = req.query.sector;
-        const timeframe = req.query.timeframe || '1d';
+        const timeframe = ['1d', '1wk', '1mo'].includes(req.query.timeframe) ? req.query.timeframe : '1d';
 
         if (!sectorSymbol || !SECTOR_CONSTITUENTS[sectorSymbol]) {
             return res.status(400).json({ status: 'error', message: 'Invalid or missing sector symbol' });
@@ -2414,75 +2516,54 @@ app.get('/api/scan-sector-stocks', async (req, res) => {
 
         const stocksToScan = SECTOR_CONSTITUENTS[sectorSymbol];
 
-        // Fetch the Sector Benchmark data to compare the specific stocks against their own sector
         const sectorData = await fetchYahooData(sectorSymbol, timeframe);
         if (!sectorData || sectorData.length < 20) {
             return res.status(500).json({ status: 'error', message: 'Failed to fetch sector benchmark data' });
         }
 
-        const closeCurrent = (quotes) => quotes[quotes.length - 1].close;
-        const closePast = (quotes, periodsAgo) => quotes[Math.max(0, quotes.length - 1 - periodsAgo)].close;
-
-        const calcReturn = (quotes, periodsAgo) => {
-            const current = closeCurrent(quotes);
-            const past = closePast(quotes, periodsAgo);
-            return ((current - past) / past) * 100;
-        };
-
-        const sectorReturns = {
-            r5: calcReturn(sectorData, 5),
-            r20: calcReturn(sectorData, 20)
-        };
-
+        const sectorRet = calcPeriodReturns(sectorData, timeframe);
         const results = [];
 
         for (const sym of stocksToScan) {
             const data = await fetchYahooData(sym, timeframe);
             if (!data || data.length < 20) continue;
 
-            const currentPrice = closeCurrent(data);
-            const r5 = calcReturn(data, 5);
-            const r20 = calcReturn(data, 20);
+            const ret = calcPeriodReturns(data, timeframe);
+            const emaInfo = analyzeEmaTrend(data);
 
-            // Relative Performance (Alpha) compared to Sector Index instead of NIFTY
-            const alpha5 = r5 - sectorReturns.r5;
-            const alpha20 = r20 - sectorReturns.r20;
-
-            const outperforming = alpha20 > 0;
-            const status = outperforming ? 'OUTPERFORMING' : 'UNDERPERFORMING';
-
-            // Trend analysis
-            const closes = data.map(q => q.close);
-            const sma20 = calculateSMA(closes, 20);
-            const sma50 = calculateSMA(closes, Math.min(50, closes.length));
-            const lastSMA20 = sma20[sma20.length - 1];
-            const lastSMA50 = sma50[sma50.length - 1];
-
-            const trend = currentPrice > lastSMA20 && lastSMA20 > lastSMA50 ? 'BULLISH' :
-                currentPrice < lastSMA20 && lastSMA20 < lastSMA50 ? 'BEARISH' : 'SIDEWAYS';
+            const alpha_1d = parseFloat((ret.perf_1d - sectorRet.perf_1d).toFixed(2));
+            const alpha_1w = parseFloat((ret.perf_1w - sectorRet.perf_1w).toFixed(2));
+            const alpha_1m = parseFloat((ret.perf_1m - sectorRet.perf_1m).toFixed(2));
+            const activeAlpha = parseFloat((ret.activePerf - sectorRet.activePerf).toFixed(2));
 
             results.push({
                 symbol: sym.replace('.NS', ''),
-                price: parseFloat(currentPrice.toFixed(2)),
-                trend,
-                status,
-                perf_1m: parseFloat(r20.toFixed(2)),
-                alpha_1m: parseFloat(alpha20.toFixed(2))
+                price: parseFloat(ret.currentPrice.toFixed(2)),
+                trend: emaInfo.trend,
+                emaAlignment: emaInfo.emaAlignment,
+                ema20: emaInfo.ema20,
+                ema50: emaInfo.ema50,
+                status: activeAlpha >= 0 ? 'OUTPERFORMING' : 'UNDERPERFORMING',
+                perf_1d: ret.perf_1d,
+                perf_1w: ret.perf_1w,
+                perf_1m: ret.perf_1m,
+                alpha_1d,
+                alpha_1w,
+                alpha_1m,
+                activeAlpha
             });
 
-            // Prevent rate limiting
-            await new Promise(r => setTimeout(r, 100));
+            await new Promise(r => setTimeout(r, 80));
         }
 
-        // Sort by alpha_1m to get Outperformers vs Underperformers
-        results.sort((a, b) => b.alpha_1m - a.alpha_1m);
+        results.sort((a, b) => b.activeAlpha - a.activeAlpha);
 
-        // Extract Top 5 & Bottom 5
         const top5 = results.slice(0, 5);
         const bottom5 = results.slice(-5).reverse();
 
         res.json({
             status: 'success',
+            timeframe,
             sector_benchmark: sectorSymbol,
             top_outperforming: top5,
             top_underperforming: bottom5,
