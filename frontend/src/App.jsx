@@ -16,6 +16,7 @@ import TradingPsychology from './pages/TradingPsychology';
 import Login from './pages/Login';
 import Academy from './pages/Academy';
 import OptionsMomentumScanner from './pages/OptionsMomentumScanner';
+import NextDayScanner from './pages/NextDayScanner';
 import { StockChartPage } from './components/StockChartPreview/StockChartPage';
 import { ChartPreviewProvider } from './context/ChartPreviewContext';
 
@@ -49,6 +50,9 @@ const Sidebar = ({ onLogout }) => {
                     </Link>
                     <Link to="/options-momentum" className={getLinkClass('/options-momentum')}>
                         <Zap className="w-4 h-4 shrink-0" /> <span>Options Momentum</span>
+                    </Link>
+                    <Link to="/next-day" className={getLinkClass('/next-day')}>
+                        <Zap className="w-4 h-4 shrink-0" /> <span>Next-Day Big Move</span>
                     </Link>
                     <Link to="/indices" className={getLinkClass('/indices')}>
                         <BarChart2 className="w-4 h-4 shrink-0" /> <span>Indices Trend</span>
@@ -255,6 +259,7 @@ function App() {
                                 <Route path="/" element={<BoxScanner />} />
                                 <Route path="/charts" element={<StockChartPage />} />
                                 <Route path="/options-momentum" element={<OptionsMomentumScanner />} />
+                                <Route path="/next-day" element={<NextDayScanner />} />
                                 <Route path="/box-scanner" element={<BoxScanner />} />
                                 <Route path="/cup-handle" element={<CupHandleScanner />} />
                                 <Route path="/indices" element={<IndicesScanner />} />

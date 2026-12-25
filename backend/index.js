@@ -8,6 +8,10 @@ import { runUniverseBacktest } from './cupHandleBacktester.js';
 import { evaluateOptionMomentum, calcEMA as calcAccurateEMA } from './optionMomentumEngine.js';
 import { NSE_FNO_UNIVERSE, getActiveBrokerProvider, fetchStockMomentumBundle } from './nseOptionsProvider.js';
 import { runOptionMomentumBacktest } from './optionMomentumBacktester.js';
+import { NEXT_DAY_CONFIG, NIFTY50_SET, SYMBOL_SECTOR_MAP } from './nextDayConfig.js';
+import { validateDailyBars } from './nextDaySchemas.js';
+import { evaluateNextDayCandidate, evaluateNextDayConfirmation } from './nextDayEngine.js';
+import { runDateWiseNextDayBacktest } from './nextDayBacktester.js';
 
 const app = express();
 app.use(cors());
@@ -3424,6 +3428,211 @@ app.post('/api/options-momentum/alerts/telegram', async (req, res) => {
         const data = await resp.json();
         res.json({ status: data.ok ? 'success' : 'error', data });
     } catch (err) {
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+// ==================== NEXT-DAY BIG MOVE PREDICTION SCANNER ====================
+
+const FNO_SYMBOL_SET = new Set(NSE_FNO_UNIVERSE.map(x => x.symbol.toUpperCase()));
+
+function getNextDayUniverse(universeFilter = 'ALL', limit = 60) {
+    const cleanAll = Array.from(new Set(NIFTY_STOCKS.map(s => s.replace(/\.NS$/i, '').toUpperCase())));
+    let list = cleanAll;
+    if (universeFilter === 'NIFTY50') {
+        list = cleanAll.filter(s => NIFTY50_SET.has(s));
+    } else if (universeFilter === 'FNO') {
+        list = Array.from(new Set([
+            ...NSE_FNO_UNIVERSE.filter(x => !x.isIndex).map(x => x.symbol.toUpperCase()),
+            ...cleanAll.filter(s => FNO_SYMBOL_SET.has(s))
+        ]));
+    } else {
+        // Prioritize F&O + NIFTY 50 stocks first
+        const priority = cleanAll.filter(s => FNO_SYMBOL_SET.has(s) || NIFTY50_SET.has(s));
+        const rest = cleanAll.filter(s => !FNO_SYMBOL_SET.has(s) && !NIFTY50_SET.has(s));
+        list = [...priority, ...rest];
+    }
+    return list.slice(0, Math.min(120, Math.max(10, Number(limit) || 60)));
+}
+
+app.get('/api/next-day/scan', async (req, res) => {
+    try {
+        const universe = String(req.query.universe || 'ALL').toUpperCase();
+        const limit = Math.min(120, parseInt(req.query.limit) || 60);
+        const minTradedCr = parseFloat(req.query.minTradedCr);
+        const minTradedINR = Number.isFinite(minTradedCr) ? minTradedCr * 1e7 : NEXT_DAY_CONFIG.minTradedValueINR;
+
+        const symbols = getNextDayUniverse(universe, limit);
+        const benchRes = await getMarketChartData('^NSEI', 'US', '1d', { rangeOverride: '2y' });
+        const benchmarkCandles = validateDailyBars(benchRes?.candles || []).bars;
+
+        const candidates = [];
+        const batchSize = 8;
+
+        for (let i = 0; i < symbols.length; i += batchSize) {
+            const batch = symbols.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (sym) => {
+                try {
+                    const chart = await getMarketChartData(sym, 'NSE', '1d', { rangeOverride: '2y' });
+                    if (!chart || chart.status !== 'success' || !chart.candles?.length) return;
+
+                    const { bars } = validateDailyBars(chart.candles);
+                    const ev = evaluateNextDayCandidate(bars, benchmarkCandles, {
+                        symbol: sym,
+                        isFno: FNO_SYMBOL_SET.has(sym),
+                        sector: SYMBOL_SECTOR_MAP[sym] || 'NSE Equities'
+                    });
+                    if (!ev) return;
+                    if (ev.tradedValueINR < minTradedINR) return;
+                    candidates.push(ev);
+                } catch {
+                    // Skip individual symbol failures cleanly
+                }
+            }));
+        }
+
+        const top20Bullish = [...candidates].sort((a, b) => b.bullishScore - a.bullishScore).slice(0, 20);
+        const top20Bearish = [...candidates].sort((a, b) => b.bearishScore - a.bearishScore).slice(0, 20);
+        const top20Volatility = [...candidates].sort((a, b) => b.volatilityScore - a.volatilityScore).slice(0, 20);
+
+        const breakoutWatchlist = candidates
+            .filter(c => c.breakout20d || c.breakout50d)
+            .sort((a, b) => b.bullishScore - a.bullishScore)
+            .slice(0, 20);
+        const breakdownWatchlist = candidates
+            .filter(c => c.breakdown20d || c.breakdown50d)
+            .sort((a, b) => b.bearishScore - a.bearishScore)
+            .slice(0, 20);
+        const volumeExplosionWatchlist = candidates
+            .filter(c => c.volumeSpike || (c.rvol !== null && c.rvol >= 1.5))
+            .sort((a, b) => (b.rvol ?? 0) - (a.rvol ?? 0))
+            .slice(0, 20);
+        const nr7Watchlist = candidates
+            .filter(c => c.isNR7 || c.isNR4)
+            .sort((a, b) => b.volatilityScore - a.volatilityScore)
+            .slice(0, 20);
+        const bollingerSqueezeWatchlist = candidates
+            .filter(c => c.bbSqueeze)
+            .sort((a, b) => b.volatilityScore - a.volatilityScore)
+            .slice(0, 20);
+        const fnoOptionsWatchlist = candidates
+            .filter(c => c.isFno)
+            .sort((a, b) => Math.max(b.bullishScore, b.bearishScore, b.volatilityScore) - Math.max(a.bullishScore, a.bearishScore, a.volatilityScore))
+            .slice(0, 20);
+
+        res.json({
+            status: 'success',
+            configVersion: NEXT_DAY_CONFIG.version,
+            universe,
+            scannedSymbols: symbols.length,
+            qualifiedCount: candidates.length,
+            provider: getActiveBrokerProvider(),
+            dataNotes: {
+                ohlcvSource: 'Yahoo Finance EOD (Corporate-action adjusted)',
+                deliveryAndOI: 'N/A unless FYERS/Upstox + NSE Bhavcopy EOD feeds are configured (never fabricated)',
+                survivorshipBias: 'Uses current NIFTY/F&O constituent list; historical delisted stocks not included.'
+            },
+            watchlists: {
+                top20Bullish,
+                top20Bearish,
+                top20Volatility,
+                breakoutWatchlist,
+                breakdownWatchlist,
+                volumeExplosionWatchlist,
+                nr7Watchlist,
+                bollingerSqueezeWatchlist,
+                fnoOptionsWatchlist
+            },
+            allCandidates: candidates
+        });
+    } catch (err) {
+        console.error('Next-Day Scan Error:', err);
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+app.get('/api/next-day/confirm', async (req, res) => {
+    try {
+        const symbol = String(req.query.symbol || '').trim().toUpperCase();
+        if (!symbol) return res.status(400).json({ status: 'error', message: 'symbol is required' });
+
+        const [dailyChart, intradayChart, benchRes] = await Promise.all([
+            getMarketChartData(symbol, 'NSE', '1d', { rangeOverride: '2y' }),
+            getMarketChartData(symbol, 'NSE', '5m'),
+            getMarketChartData('^NSEI', 'US', '1d', { rangeOverride: '2y' })
+        ]);
+
+        const { bars: dailyBars } = validateDailyBars(dailyChart?.candles || []);
+        const benchBars = validateDailyBars(benchRes?.candles || []).bars;
+        const candidate = evaluateNextDayCandidate(dailyBars, benchBars, {
+            symbol,
+            isFno: FNO_SYMBOL_SET.has(symbol),
+            sector: SYMBOL_SECTOR_MAP[symbol] || 'NSE Equities'
+        });
+
+        if (!candidate) {
+            return res.status(400).json({ status: 'error', message: 'Insufficient daily history for confirmation.' });
+        }
+
+        const prevClose = dailyBars[dailyBars.length - 1]?.close;
+        const confirmation = evaluateNextDayConfirmation(candidate, intradayChart?.candles || [], prevClose);
+
+        res.json({
+            status: 'success',
+            symbol,
+            candidate,
+            confirmation
+        });
+    } catch (err) {
+        console.error('Next-Day Confirm Error:', err);
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+app.post('/api/next-day/backtest', async (req, res) => {
+    try {
+        const {
+            universe = 'FNO',
+            limit = 20,
+            minScore = 35,
+            sampleStep = 3
+        } = req.body || {};
+
+        const symbols = getNextDayUniverse(universe, Math.min(30, Number(limit) || 20));
+        const benchRes = await getMarketChartData('^NSEI', 'US', '1d', { rangeOverride: '5y' });
+        const benchmarkCandles = validateDailyBars(benchRes?.candles || []).bars;
+
+        const universeData = [];
+        const batchSize = 5;
+        for (let i = 0; i < symbols.length; i += batchSize) {
+            const batch = symbols.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (sym) => {
+                try {
+                    const chart = await getMarketChartData(sym, 'NSE', '1d', { rangeOverride: '5y' });
+                    if (chart?.status === 'success' && chart.candles?.length > 0) {
+                        const { bars } = validateDailyBars(chart.candles);
+                        universeData.push({
+                            symbol: sym,
+                            isFno: FNO_SYMBOL_SET.has(sym),
+                            sector: SYMBOL_SECTOR_MAP[sym] || 'NSE Equities',
+                            candles: bars
+                        });
+                    }
+                } catch {
+                    // Skip symbol error
+                }
+            }));
+        }
+
+        const report = runDateWiseNextDayBacktest(universeData, benchmarkCandles, { minScore, sampleStep });
+        res.json({
+            status: 'success',
+            universe,
+            stocksTested: universeData.length,
+            ...report
+        });
+    } catch (err) {
+        console.error('Next-Day Backtest Error:', err);
         res.status(500).json({ status: 'error', message: err.message });
     }
 });
