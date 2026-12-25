@@ -242,6 +242,210 @@ export function fitQuadraticRegression(normalizedPrices) {
     };
 }
 
+// ==================== 8-YEAR HIGH VOLUME & WEEKLY AGGREGATION HELPERS ====================
+
+export function calcOBVArray(candles) {
+    const out = new Array(candles.length).fill(0);
+    if (!candles || candles.length === 0) return out;
+    out[0] = Number(candles[0].volume) || 0;
+    for (let i = 1; i < candles.length; i++) {
+        const vol = Number(candles[i].volume) || 0;
+        if (candles[i].close > candles[i - 1].close) out[i] = out[i - 1] + vol;
+        else if (candles[i].close < candles[i - 1].close) out[i] = out[i - 1] - vol;
+        else out[i] = out[i - 1];
+    }
+    return out;
+}
+
+export function calcCMFArray(candles, period = 20) {
+    const out = new Array(candles.length).fill(null);
+    if (!candles || candles.length < period) return out;
+    const mfv = new Array(candles.length).fill(0);
+    const vols = new Array(candles.length).fill(0);
+
+    for (let i = 0; i < candles.length; i++) {
+        const c = candles[i];
+        const range = c.high - c.low;
+        const mfm = range > 1e-9 ? ((c.close - c.low) - (c.high - c.close)) / range : 0;
+        const vol = Number(c.volume) || 0;
+        mfv[i] = mfm * vol;
+        vols[i] = vol;
+    }
+
+    let sumMfv = 0;
+    let sumVol = 0;
+    for (let i = 0; i < candles.length; i++) {
+        sumMfv += mfv[i];
+        sumVol += vols[i];
+        if (i >= period) {
+            sumMfv -= mfv[i - period];
+            sumVol -= vols[i - period];
+        }
+        if (i >= period - 1) {
+            out[i] = sumVol > 0 ? Number((sumMfv / sumVol).toFixed(4)) : 0;
+        }
+    }
+    return out;
+}
+
+export function calcRVOL(volumes, idx, lookback = 20) {
+    if (!volumes || idx <= 0) return 1;
+    const start = Math.max(0, idx - lookback);
+    const slice = volumes.slice(start, idx);
+    if (slice.length === 0) return 1;
+    const avg = slice.reduce((a, b) => a + b, 0) / slice.length;
+    return avg > 0 ? Number((volumes[idx] / avg).toFixed(2)) : 1;
+}
+
+export function aggregateDailyToWeekly(dailyCandles) {
+    if (!Array.isArray(dailyCandles) || dailyCandles.length === 0) return [];
+    const weeks = [];
+    let current = null;
+    let currentWeekKey = null;
+
+    for (let i = 0; i < dailyCandles.length; i++) {
+        const c = dailyCandles[i];
+        const d = new Date(c.time * 1000);
+        // Monday-based UTC week key
+        const day = d.getUTCDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMon));
+        const weekKey = mon.toISOString().slice(0, 10);
+
+        if (weekKey !== currentWeekKey) {
+            if (current) weeks.push(current);
+            currentWeekKey = weekKey;
+            current = {
+                time: c.time,
+                open: c.open,
+                high: c.high,
+                low: c.low,
+                close: c.close,
+                volume: Number(c.volume) || 0,
+                startDailyIdx: i,
+                endDailyIdx: i
+            };
+        } else {
+            current.high = Math.max(current.high, c.high);
+            current.low = Math.min(current.low, c.low);
+            current.close = c.close;
+            current.volume += Number(c.volume) || 0;
+            current.endDailyIdx = i;
+        }
+    }
+    if (current) weeks.push(current);
+    return weeks;
+}
+
+export function analyzeHandleVolumeDetailed(dailyCandles, iStart, iEnd, obvArr, cmfArr) {
+    if (iEnd < iStart || iStart < 0 || iEnd >= dailyCandles.length) {
+        return {
+            bullishCandles: 0,
+            bearishCandles: 0,
+            bullishVolumeSum: 0,
+            bearishVolumeSum: 0,
+            bullishBearishRatio: 1,
+            bullishVolIncreasing: false,
+            bearishVolDecreasing: false,
+            obvIncreasing: false,
+            obvChange: 0,
+            cmf: 0,
+            contractionOnPullbacks: false,
+            expansionNearResistance: false,
+            volumeTrend: 'NEUTRAL',
+            deliveryVolumeNote: 'N/A (Requires NSE/Upstox/FYERS delivery feed)'
+        };
+    }
+
+    const slice = dailyCandles.slice(iStart, iEnd + 1);
+    const bullVols = [];
+    const bearVols = [];
+    let bullishVolumeSum = 0;
+    let bearishVolumeSum = 0;
+    let handleHigh = -Infinity;
+
+    for (const bar of slice) {
+        handleHigh = Math.max(handleHigh, bar.high);
+        const v = Number(bar.volume) || 0;
+        if (bar.close >= bar.open) {
+            bullVols.push(v);
+            bullishVolumeSum += v;
+        } else {
+            bearVols.push(v);
+            bearishVolumeSum += v;
+        }
+    }
+
+    const bullishBearishRatio = bearishVolumeSum > 0
+        ? Number((bullishVolumeSum / bearishVolumeSum).toFixed(2))
+        : (bullishVolumeSum > 0 ? 3.0 : 1.0);
+
+    const splitTrend = (arr) => {
+        if (arr.length < 2) return 0;
+        const mid = Math.floor(arr.length / 2);
+        const first = arr.slice(0, mid).reduce((a, b) => a + b, 0) / mid;
+        const second = arr.slice(mid).reduce((a, b) => a + b, 0) / (arr.length - mid);
+        return first > 0 ? (second - first) / first : 0;
+    };
+
+    const bullSlope = splitTrend(bullVols);
+    const bearSlope = splitTrend(bearVols);
+    const bullishVolIncreasing = bullVols.length >= 2 && bullSlope > 0.05;
+    const bearishVolDecreasing = bearVols.length >= 2 && bearSlope < -0.05;
+
+    const obvStart = iStart > 0 ? obvArr[iStart - 1] : obvArr[iStart];
+    const obvEnd = obvArr[iEnd];
+    const obvChange = obvEnd - obvStart;
+    const obvIncreasing = obvChange > 0;
+    const cmf = cmfArr[iEnd] ?? 0;
+
+    // Check pullback volume contraction vs expansion near handle resistance
+    const avgHandleVol = slice.reduce((a, b) => a + (Number(b.volume) || 0), 0) / slice.length;
+    const pullbackBars = slice.filter(b => b.close < b.open && b.close < handleHigh * 0.985);
+    const nearResBars = slice.slice(-3).filter(b => b.close >= handleHigh * 0.97 && b.close >= b.open);
+    const pullbackAvgVol = pullbackBars.length > 0
+        ? pullbackBars.reduce((a, b) => a + b.volume, 0) / pullbackBars.length
+        : avgHandleVol;
+    const nearResAvgVol = nearResBars.length > 0
+        ? nearResBars.reduce((a, b) => a + b.volume, 0) / nearResBars.length
+        : 0;
+
+    const contractionOnPullbacks = pullbackBars.length > 0 && pullbackAvgVol < avgHandleVol * 0.95;
+    const expansionNearResistance = nearResBars.length > 0 && nearResAvgVol >= avgHandleVol * 1.1;
+
+    let volumeTrend = 'NEUTRAL';
+    const bullSignals =
+        (bullishBearishRatio >= 1.15 ? 1 : 0) +
+        (bullishVolIncreasing ? 1 : 0) +
+        (bearishVolDecreasing ? 1 : 0) +
+        (obvIncreasing ? 1 : 0) +
+        (cmf > 0 ? 1 : 0) +
+        (expansionNearResistance ? 1 : 0);
+
+    if (bullSignals >= 3 && bullishBearishRatio >= 1.0) {
+        volumeTrend = 'BULLISH_ACCUMULATION';
+    } else if (bullishBearishRatio < 0.85 && !obvIncreasing && cmf < -0.05) {
+        volumeTrend = 'BEARISH_DISTRIBUTION';
+    }
+
+    return {
+        bullishCandles: bullVols.length,
+        bearishCandles: bearVols.length,
+        bullishVolumeSum: Math.round(bullishVolumeSum),
+        bearishVolumeSum: Math.round(bearishVolumeSum),
+        bullishBearishRatio,
+        bullishVolIncreasing,
+        bearishVolDecreasing,
+        obvIncreasing,
+        obvChange: Math.round(obvChange),
+        cmf,
+        contractionOnPullbacks,
+        expansionNearResistance,
+        volumeTrend,
+        deliveryVolumeNote: 'N/A (Requires NSE/Upstox/FYERS delivery feed)'
+    };
+}
+
 // ==================== BENCHMARK & RELATIVE STRENGTH ====================
 
 export function analyzeBenchmarkRegime(benchmarkCandles) {
@@ -316,11 +520,593 @@ export function computeRelativeStrength(stockCandles, benchmarkCandles, lookback
     return Number(((stockReturn - benchReturn) * 100).toFixed(2));
 }
 
+export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles = [], userOptions = {}) {
+    const cfg = { ...DEFAULT_CUP_HANDLE_CONFIG, ...userOptions };
+    const minDaily = cfg.minDaily8Y || 250;
+
+    if (!Array.isArray(rawDailyCandles) || rawDailyCandles.length < minDaily) {
+        return {
+            status: 'No Pattern',
+            stage: 'No Pattern',
+            qualityScore: 0,
+            classification: 'Reject',
+            rejectionReasons: [`Insufficient daily history: ${rawDailyCandles?.length || 0} bars (need ${minDaily}+).`],
+            detectionTimestamp: new Date().toISOString()
+        };
+    }
+
+    const includeProvisional = Boolean(cfg.includeProvisional);
+    const maxLookbackBars = 2050; // ~8 years of daily trading sessions
+    const baseDaily = includeProvisional ? rawDailyCandles : rawDailyCandles.slice(0, -1);
+    const provisionalCandle = includeProvisional ? null : rawDailyCandles[rawDailyCandles.length - 1];
+    const dailyCandles = baseDaily.length > maxLookbackBars ? baseDaily.slice(-maxLookbackBars) : baseDaily;
+
+    if (dailyCandles.length < minDaily - 1) {
+        return {
+            status: 'No Pattern',
+            stage: 'No Pattern',
+            qualityScore: 0,
+            classification: 'Reject',
+            rejectionReasons: ['Insufficient completed daily candles for 8-year scan.'],
+            detectionTimestamp: new Date().toISOString()
+        };
+    }
+
+    const dCloses = dailyCandles.map(c => c.close);
+    const dHighs = dailyCandles.map(c => c.high);
+    const dLows = dailyCandles.map(c => c.low);
+    const dVolumes = dailyCandles.map(c => c.volume);
+    const dLastIdx = dailyCandles.length - 1;
+    const currentCandle = dailyCandles[dLastIdx];
+    const currentClose = dCloses[dLastIdx];
+
+    // 8-Year High calculation
+    let eightYearHigh = -Infinity;
+    let eightYearHighIdx = 0;
+    for (let i = 0; i < dailyCandles.length; i++) {
+        if (dHighs[i] > eightYearHigh) {
+            eightYearHigh = dHighs[i];
+            eightYearHighIdx = i;
+        }
+    }
+    const eightYearHighDate = new Date(dailyCandles[eightYearHighIdx].time * 1000).toISOString().slice(0, 10);
+
+    // Daily Indicators
+    const ema9Arr = calcEMAArray(dCloses, 9);
+    const ema20Arr = calcEMAArray(dCloses, 20);
+    const ema50Arr = calcEMAArray(dCloses, 50);
+    const ema200Arr = calcEMAArray(dCloses, 200);
+    const sma200Arr = calcSMAArray(dCloses, 200);
+    const rsiArr = calcRSIArray(dCloses, 14);
+    const macdObj = calcMACDArray(dCloses);
+    const atrArr = calcATRArray(dailyCandles, 14);
+    const vol50Arr = calcSMAArray(dVolumes, 50);
+    const obvArr = calcOBVArray(dailyCandles);
+    const cmfArr = calcCMFArray(dailyCandles, 20);
+
+    const ema9 = ema9Arr[dLastIdx];
+    const ema20 = ema20Arr[dLastIdx];
+    const ema50 = ema50Arr[dLastIdx];
+    const ema200 = ema200Arr[dLastIdx];
+    const sma200 = sma200Arr[dLastIdx];
+    const rsi14 = rsiArr[dLastIdx];
+    const macd = macdObj.macdLine[dLastIdx];
+    const macdSignal = macdObj.signalLine[dLastIdx];
+    const atr14 = atrArr[dLastIdx] || (currentCandle.high - currentCandle.low);
+    const avgVol50 = vol50Arr[dLastIdx] || dVolumes[dLastIdx];
+    const rvol = calcRVOL(dVolumes, dLastIdx, 20);
+    const cmf20 = cmfArr[dLastIdx] ?? 0;
+    const obvCurrent = obvArr[dLastIdx];
+    const obvPrev20 = obvArr[Math.max(0, dLastIdx - 20)];
+    const obvTrendPositive = obvCurrent > obvPrev20;
+
+    const marketRegimeInfo = analyzeBenchmarkRegime(benchmarkDailyCandles);
+    const rs20 = computeRelativeStrength(dailyCandles, benchmarkDailyCandles, 20);
+    const rs60 = computeRelativeStrength(dailyCandles, benchmarkDailyCandles, 60);
+
+    // Aggregate Daily -> Weekly for long-term Cup detection
+    const weekly = aggregateDailyToWeekly(dailyCandles);
+    const wLastIdx = weekly.length - 1;
+    const wHighs = weekly.map(w => w.high);
+    const wLows = weekly.map(w => w.low);
+    const wCloses = weekly.map(w => w.close);
+
+    let bestCandidate = null;
+    const minCupWeeks = 7;
+    const maxCupWeeks = Math.min(416, weekly.length - 3);
+    const cupWeekStep = weekly.length > 150 ? 2 : 1;
+
+    // Search weekly cup right rim iR_w (up to 8 weeks back to allow 1-4w handle + potential breakout)
+    for (let wAge = 0; wAge <= 8; wAge++) {
+        const iR_w = wLastIdx - wAge;
+        if (iR_w < minCupWeeks + 2) continue;
+        const R = wHighs[iR_w];
+        const iR_d = weekly[iR_w].endDailyIdx;
+
+        // Right rim must be reasonably close to 8-year high (within 18% to catch developing & strict 5-10% setups)
+        const rightRimDist8Y = ((eightYearHigh - R) / eightYearHigh) * 100;
+        if (rightRimDist8Y > 18) continue;
+
+        for (let cupWeeks = minCupWeeks; cupWeeks <= maxCupWeeks; cupWeeks += cupWeekStep) {
+            const iL_w = iR_w - cupWeeks;
+            if (iL_w < 1) continue;
+
+            const leftWindow = wHighs.slice(Math.max(0, iL_w - 4), Math.min(weekly.length, iL_w + 5));
+            if (wHighs[iL_w] < Math.max(...leftWindow) * 0.98) continue;
+
+            const L = wHighs[iL_w];
+            const rimDiffPct = (Math.abs(L - R) / L) * 100;
+            if (rimDiffPct > 12) continue;
+
+            let iB_w = iL_w + 2;
+            let B = wLows[iB_w];
+            for (let k = iL_w + 2; k <= iR_w - 2; k++) {
+                if (wLows[k] < B) {
+                    B = wLows[k];
+                    iB_w = k;
+                }
+            }
+
+            const cupDepthPct = ((L - B) / L) * 100;
+            if (cupDepthPct < 10 || cupDepthPct > 45) continue;
+
+            const leftDurW = iB_w - iL_w;
+            const rightDurW = iR_w - iB_w;
+            if (leftDurW < 2 || rightDurW < 2) continue;
+            const durationBalance = Math.min(leftDurW, rightDurW) / Math.max(leftDurW, rightDurW);
+            const rightRimRecoveryPct = ((R - B) / Math.max(0.01, L - B)) * 100;
+            if (rightRimRecoveryPct < 82) continue;
+
+            // Inspect daily handle after iR_d
+            const remainingDaily = dLastIdx - iR_d;
+            let handleLen = 0;
+            let postBreakAge = 0;
+            let handleHigh = R;
+            let handleLow = R;
+
+            if (remainingDaily >= 5) {
+                // Check if a breakout happened recently (up to 10 daily sessions ago)
+                const maxHandleCand = Math.min(30, remainingDaily);
+                let bestH = null;
+                for (let hLen = 5; hLen <= maxHandleCand; hLen++) {
+                    const hEnd = iR_d + hLen;
+                    const hSlice = dailyCandles.slice(iR_d + 1, hEnd + 1);
+                    const hHi = Math.max(...hSlice.map(c => c.high));
+                    const hLo = Math.min(...hSlice.map(c => c.low));
+                    const hPos = (hLo - B) / Math.max(0.01, R - B);
+                    if (hPos < 0.45) continue;
+
+                    const age = dLastIdx - hEnd;
+                    if (age > 10) continue;
+
+                    if (age === 0 || (dCloses[hEnd + 1] > Math.max(R, hHi))) {
+                        bestH = { hLen, hHi, hLo, age, hEnd };
+                        if (age > 0) break;
+                    }
+                }
+                if (bestH) {
+                    handleLen = bestH.hLen;
+                    handleHigh = bestH.hHi;
+                    handleLow = bestH.hLo;
+                    postBreakAge = bestH.age;
+                } else if (remainingDaily <= 30) {
+                    handleLen = remainingDaily;
+                    const hSlice = dailyCandles.slice(iR_d + 1, dLastIdx + 1);
+                    handleHigh = Math.max(...hSlice.map(c => c.high));
+                    handleLow = Math.min(...hSlice.map(c => c.low));
+                } else {
+                    continue;
+                }
+            }
+
+            const prelimScore =
+                (18 - Math.min(18, rightRimDist8Y)) * 1.5 +
+                (12 - Math.min(12, rimDiffPct)) * 1.5 +
+                durationBalance * 15 +
+                (handleLen >= 5 && handleLen <= 20 ? 22 : handleLen > 0 ? 12 : 0) +
+                (cupWeeks >= 7 && cupWeeks <= 65 ? 8 : 4);
+
+            if (!bestCandidate || prelimScore > bestCandidate.prelimScore) {
+                bestCandidate = {
+                    prelimScore,
+                    iL_w, iB_w, iR_w,
+                    iL_d: weekly[iL_w].startDailyIdx,
+                    iB_d: weekly[iB_w].startDailyIdx,
+                    iR_d,
+                    L, B, R,
+                    cupWeeks,
+                    cupType: cupWeeks > 65 ? 'MEGA_CUP' : 'STANDARD',
+                    leftDurW,
+                    rightDurW,
+                    durationBalance,
+                    cupDepthPct,
+                    rimDiffPct,
+                    rightRimRecoveryPct,
+                    rightRimDist8Y,
+                    handleLen,
+                    postBreakAge,
+                    handleHigh,
+                    handleLow
+                };
+            }
+        }
+    }
+
+    if (!bestCandidate) {
+        return {
+            status: 'No Pattern',
+            stage: 'No Pattern',
+            qualityScore: 0,
+            classification: 'Reject',
+            eightYearHigh: Number(eightYearHigh.toFixed(2)),
+            eightYearHighDate,
+            rejectionReasons: ['No valid 8-Year Cup & Handle structure found.'],
+            indicators: {
+                price: Number(currentClose.toFixed(2)),
+                rsi14: rsi14 !== null ? Number(rsi14.toFixed(1)) : null,
+                rvol,
+                obv: Math.round(obvCurrent),
+                obvTrend: obvTrendPositive ? 'POSITIVE' : 'NEGATIVE',
+                cmf: cmf20,
+                ema9: ema9 !== null ? Number(ema9.toFixed(2)) : null,
+                ema20: ema20 !== null ? Number(ema20.toFixed(2)) : null,
+                sma200: sma200 !== null ? Number(sma200.toFixed(2)) : null,
+                macdStatus: macd !== null && macdSignal !== null ? (macd > macdSignal ? 'BULLISH' : 'BEARISH') : 'NEUTRAL',
+                emaTrend: ema50 && ema200 ? (ema50 > ema200 ? 'BULLISH' : 'BEARISH') : 'NEUTRAL',
+                rs20,
+                rs60,
+                marketRegime: marketRegimeInfo.regime
+            },
+            detectionTimestamp: new Date().toISOString()
+        };
+    }
+
+    const c = bestCandidate;
+    const rejectionReasons = [];
+
+    // 1. 8-Year High Proximity (15 pts)
+    let highProxScore = 0;
+    if (c.rightRimDist8Y <= 5) highProxScore = 15;
+    else if (c.rightRimDist8Y <= 10) highProxScore = 11;
+    else if (c.rightRimDist8Y <= 15) highProxScore = 6;
+    else {
+        highProxScore = 2;
+        rejectionReasons.push(`Right rim is ${c.rightRimDist8Y.toFixed(1)}% below 8-year high (>10% target).`);
+    }
+
+    // 2. Cup Shape & Depth (20 pts)
+    const wCupCloses = wCloses.slice(c.iL_w, c.iR_w + 1);
+    const denom = Math.max(0.0001, c.L - c.B);
+    const normalizedW = wCupCloses.map(p => (p - c.B) / denom);
+    const regression = fitQuadraticRegression(normalizedW);
+    const bottomZoneWeeks = wCupCloses.filter(p => p <= c.B + (c.L - c.B) * 0.15).length;
+
+    let maxDropRatio = 0;
+    for (let k = c.iL_w + 1; k <= c.iB_w; k++) {
+        maxDropRatio = Math.max(maxDropRatio, Math.max(0, wCloses[k - 1] - wCloses[k]) / denom);
+    }
+    let maxRecRatio = 0;
+    for (let k = c.iB_w + 1; k <= c.iR_w; k++) {
+        maxRecRatio = Math.max(maxRecRatio, Math.max(0, wCloses[k] - wCloses[k - 1]) / denom);
+    }
+
+    const isVShaped =
+        (bottomZoneWeeks < 2 && regression.r2 < 0.35) ||
+        maxDropRatio > 0.45 ||
+        maxRecRatio > 0.45;
+
+    const above200DMA = sma200 !== null && currentClose > sma200;
+    let cupShapeDepthScore = 0;
+    if (c.cupDepthPct >= 12 && c.cupDepthPct <= 33) cupShapeDepthScore += 8;
+    else if (c.cupDepthPct >= 10 && c.cupDepthPct <= 40) cupShapeDepthScore += 5;
+    else rejectionReasons.push(`Cup depth ${c.cupDepthPct.toFixed(1)}% outside preferred 12–33% range.`);
+
+    if (!isVShaped) {
+        if (regression.a > 0 && regression.r2 >= 0.6) cupShapeDepthScore += 8;
+        else if (regression.a > 0 && regression.r2 >= 0.4) cupShapeDepthScore += 5;
+        else cupShapeDepthScore += 2;
+    } else {
+        rejectionReasons.push(`Sharp V-shaped cup recovery (R²=${regression.r2}, bottom=${bottomZoneWeeks}w).`);
+    }
+
+    if (above200DMA) cupShapeDepthScore += 4;
+    else rejectionReasons.push('Stock is trading below its 200 DMA.');
+
+    // 3. Cup Duration & Symmetry (10 pts)
+    let durationSymScore = 0;
+    if (c.cupWeeks >= 7 && c.cupWeeks <= 65) durationSymScore += 4;
+    else durationSymScore += 3; // Mega-cup (>65 weeks) supported separately
+
+    if (c.rimDiffPct <= 5) durationSymScore += 3;
+    else if (c.rimDiffPct <= 8) durationSymScore += 2;
+    else rejectionReasons.push(`Rim difference ${c.rimDiffPct.toFixed(1)}% exceeds 8%.`);
+
+    if (c.durationBalance >= 0.6) durationSymScore += 3;
+    else if (c.durationBalance >= 0.45) durationSymScore += 2;
+    else rejectionReasons.push(`Asymmetric cup sides (balance ${c.durationBalance.toFixed(2)}).`);
+
+    // 4. Handle Quality (15 pts)
+    const cupRange = Math.max(0.01, c.R - c.B);
+    const handleDepthPct = c.handleLen > 0 ? ((c.handleHigh - c.handleLow) / c.handleHigh) * 100 : 0;
+    const handleRetracePct = c.handleLen > 0 ? ((c.handleHigh - c.handleLow) / cupRange) * 100 : 0;
+    const handlePosition = c.handleLen > 0 ? (c.handleLow - c.B) / cupRange : 1;
+
+    let handleQualityScore = 0;
+    if (c.handleLen === 0) {
+        rejectionReasons.push('Handle not yet formed (Cup / Right Rim stage).');
+    } else {
+        if (c.handleLen >= 5 && c.handleLen <= 20) handleQualityScore += 5; // 1–4 weeks
+        else if (c.handleLen <= 30) handleQualityScore += 3;
+
+        if (handleRetracePct >= 5 && handleRetracePct <= 15) handleQualityScore += 5;
+        else if (handleRetracePct <= 18) handleQualityScore += 2;
+        else rejectionReasons.push(`Deep handle retracement (${handleRetracePct.toFixed(1)}% > 15%).`);
+
+        if (handlePosition >= 0.65) handleQualityScore += 5;
+        else if (handlePosition >= 0.5) handleQualityScore += 3;
+        else rejectionReasons.push(`Handle broke into lower half of cup (pos ${handlePosition.toFixed(2)}).`);
+    }
+
+    // 5. Handle Bullish Volume Behaviour (20 pts)
+    const handleStartIdx = c.iR_d + 1;
+    const handleEndIdx = c.handleLen > 0 ? c.iR_d + c.handleLen : dLastIdx;
+    const handleVolDetail = c.handleLen > 0
+        ? analyzeHandleVolumeDetailed(dailyCandles, handleStartIdx, handleEndIdx, obvArr, cmfArr)
+        : analyzeHandleVolumeDetailed(dailyCandles, Math.max(0, dLastIdx - 9), dLastIdx, obvArr, cmfArr);
+
+    let handleVolScore = 0;
+    if (c.handleLen > 0) {
+        if (handleVolDetail.bullishBearishRatio >= 1.3) handleVolScore += 6;
+        else if (handleVolDetail.bullishBearishRatio >= 1.05) handleVolScore += 4;
+        else if (handleVolDetail.bullishBearishRatio >= 0.9) handleVolScore += 2;
+        else rejectionReasons.push(`Bearish handle volume dominance (B/S ratio ${handleVolDetail.bullishBearishRatio}).`);
+
+        if (handleVolDetail.bullishVolIncreasing) handleVolScore += 3;
+        if (handleVolDetail.bearishVolDecreasing) handleVolScore += 3;
+        if (handleVolDetail.obvIncreasing) handleVolScore += 4;
+        if (handleVolDetail.cmf > 0.05) handleVolScore += 4;
+        else if (handleVolDetail.cmf > 0) handleVolScore += 2;
+
+        if (handleVolDetail.volumeTrend === 'BEARISH_DISTRIBUTION') {
+            rejectionReasons.push('Handle shows Bearish Distribution (falling OBV & negative CMF).');
+        }
+    }
+
+    // 6. Breakout Volume & Price Confirmation (20 pts)
+    const resistance = c.handleLen > 0 ? Math.max(c.R, c.handleHigh) : c.R;
+    const breakoutLevel = resistance * (1 + cfg.breakoutBufferPct / 100);
+    const breakoutIdx = c.postBreakAge > 0 ? dLastIdx - c.postBreakAge + 1 : dLastIdx;
+    const boCandle = dailyCandles[breakoutIdx] || currentCandle;
+    const boRange = Math.max(1e-6, boCandle.high - boCandle.low);
+    const boBodyPct = (Math.abs(boCandle.close - boCandle.open) / boRange) * 100;
+    const boClosePos = (boCandle.close - boCandle.low) / boRange;
+    const boVolRatio = avgVol50 > 0 ? boCandle.volume / avgVol50 : 1;
+    const boRvol = calcRVOL(dVolumes, breakoutIdx, 20);
+    const emaBullish = ema9 !== null && ema20 !== null && ema9 > ema20;
+    const rsiValid = rsi14 !== null && rsi14 > 55;
+    const distanceFromBreakoutPct = Number((((resistance - currentClose) / resistance) * 100).toFixed(2));
+
+    const isConfirmedBreakout =
+        c.handleLen >= 5 &&
+        boCandle.close > breakoutLevel &&
+        boCandle.close > boCandle.open &&
+        boVolRatio >= 1.5 &&
+        boRvol > 1.5 &&
+        boClosePos >= 0.65;
+
+    const isBreakoutReady =
+        !isConfirmedBreakout &&
+        c.handleLen >= 5 &&
+        handlePosition >= 0.5 &&
+        distanceFromBreakoutPct >= -0.5 &&
+        distanceFromBreakoutPct <= 4.0 &&
+        handleVolDetail.volumeTrend !== 'BEARISH_DISTRIBUTION';
+
+    let breakoutScore = 0;
+    if (isConfirmedBreakout) {
+        breakoutScore += 6; // Close above resistance
+        if (boVolRatio >= 1.5) breakoutScore += 4;
+        if (boRvol > 1.5) breakoutScore += 3;
+        if (rsiValid) breakoutScore += 3;
+        if (emaBullish) breakoutScore += 2;
+        if (obvTrendPositive) breakoutScore += 2;
+    } else {
+        if (emaBullish) breakoutScore += 2;
+        if (rsiValid) breakoutScore += 2;
+        if (obvTrendPositive) breakoutScore += 2;
+        if (isBreakoutReady) breakoutScore += 4;
+        if (boCandle.close > breakoutLevel && boVolRatio < 1.5) {
+            rejectionReasons.push(`Low-volume breakout attempt (${boVolRatio.toFixed(2)}x < 1.5x).`);
+        }
+    }
+
+    const qualityScore = Math.round(
+        highProxScore + cupShapeDepthScore + durationSymScore +
+        handleQualityScore + handleVolScore + breakoutScore
+    );
+
+    // Retest & False Breakout
+    let retest = { detected: false, retestDate: null, distancePct: null };
+    let falseBreakout = { failed: false, failedDate: null, candlesUntilFailure: null, mfePct: 0, maePct: 0, reason: null };
+    if (isConfirmedBreakout && c.postBreakAge > 0) {
+        let maxH = boCandle.high;
+        let minL = boCandle.low;
+        for (let k = breakoutIdx + 1; k <= dLastIdx; k++) {
+            const bar = dailyCandles[k];
+            maxH = Math.max(maxH, bar.high);
+            minL = Math.min(minL, bar.low);
+            if (!falseBreakout.failed && (bar.close < resistance * 0.995 || bar.close < c.handleLow)) {
+                falseBreakout.failed = true;
+                falseBreakout.failedDate = new Date(bar.time * 1000).toISOString().slice(0, 10);
+                falseBreakout.candlesUntilFailure = k - breakoutIdx;
+                falseBreakout.reason = bar.close < c.handleLow ? 'Closed below handle low' : 'Closed below resistance';
+                rejectionReasons.push(`False breakout after ${falseBreakout.candlesUntilFailure} days (${falseBreakout.reason}).`);
+            }
+            const distPct = Math.abs(bar.low - resistance) / resistance * 100;
+            if (!falseBreakout.failed && distPct <= 1.5 && bar.close >= resistance && bar.close > bar.open) {
+                retest = { detected: true, retestDate: new Date(bar.time * 1000).toISOString().slice(0, 10), distancePct: Number(distPct.toFixed(2)) };
+            }
+        }
+        falseBreakout.mfePct = Number((((maxH - boCandle.close) / boCandle.close) * 100).toFixed(2));
+        falseBreakout.maePct = Number((((minL - boCandle.close) / boCandle.close) * 100).toFixed(2));
+    }
+
+    // 6-Stage Pattern Classification
+    const hasStructuralFailure = isVShaped || c.rimDiffPct > 10 || (c.handleLen > 0 && handlePosition < 0.5);
+    let stage = 'Cup Formation';
+    let patternCompletionPct = 35;
+
+    if (hasStructuralFailure) {
+        stage = 'Invalidated Pattern';
+        patternCompletionPct = 0;
+    } else if (falseBreakout.failed) {
+        stage = 'Failed Breakout';
+        patternCompletionPct = 0;
+    } else if (isConfirmedBreakout) {
+        stage = 'Confirmed Breakout';
+        patternCompletionPct = 100;
+    } else if (isBreakoutReady) {
+        stage = 'Breakout Ready';
+        patternCompletionPct = 92;
+    } else if (c.handleLen >= 5 && handleVolDetail.volumeTrend === 'BULLISH_ACCUMULATION') {
+        stage = 'Handle Accumulation';
+        patternCompletionPct = 82;
+    } else if (c.handleLen > 0) {
+        stage = 'Handle Formation';
+        patternCompletionPct = 70;
+    } else if (c.rightRimRecoveryPct >= 90) {
+        stage = 'Right Rim Recovery';
+        patternCompletionPct = 58;
+    } else {
+        stage = 'Cup Formation';
+        patternCompletionPct = 38;
+    }
+
+    let classification = 'Reject';
+    if (!hasStructuralFailure && !falseBreakout.failed) {
+        if (qualityScore >= 85) classification = 'Excellent Setup';
+        else if (qualityScore >= 70) classification = 'Strong Watchlist';
+        else if (qualityScore >= 50) classification = 'Developing Pattern';
+    }
+
+    // Trade Plan
+    const entryPrice = isConfirmedBreakout ? boCandle.close : Number(breakoutLevel.toFixed(2));
+    const cupHeight = c.L - c.B;
+    const target1 = entryPrice + cupHeight;
+    const target2 = entryPrice + cupHeight * 1.5;
+    const structuralHandleLow = c.handleLen > 0 ? c.handleLow : c.R * 0.94;
+    const stopLoss = Number((structuralHandleLow - atr14 * cfg.atrStopMultiplier).toFixed(2));
+    const riskPerShare = entryPrice - stopLoss;
+    const rewardRiskRatio = riskPerShare > 0 ? (target1 - entryPrice) / riskPerShare : 0;
+    const riskAmount = (cfg.defaultCapital * cfg.defaultRiskPct) / 100;
+    const maxExposureQty = Math.floor(((cfg.defaultCapital * cfg.maxCapitalAllocationPct) / 100) / Math.max(0.01, entryPrice));
+    const quantity = riskPerShare > 0 ? Math.max(0, Math.min(Math.floor(riskAmount / riskPerShare), maxExposureQty)) : 0;
+
+    return {
+        status: stage,
+        stage,
+        qualityScore,
+        classification,
+        patternCompletionPct,
+        eightYearHigh: Number(eightYearHigh.toFixed(2)),
+        eightYearHighDate,
+        distFrom8YrHighPct: Number(c.rightRimDist8Y.toFixed(2)),
+        distanceFromBreakoutPct,
+        vwapNote: 'EOD Daily (Intraday VWAP requires live feed)',
+        detectionTimestamp: new Date().toISOString(),
+        lastCompletedDate: new Date(currentCandle.time * 1000).toISOString().slice(0, 10),
+        provisionalDate: provisionalCandle ? new Date(provisionalCandle.time * 1000).toISOString().slice(0, 10) : null,
+        scoreBreakdown: [
+            { component: '8-Year High Proximity', score: highProxScore, max: 15, detail: `${c.rightRimDist8Y.toFixed(1)}% below 8Y high` },
+            { component: 'Cup Shape & Depth', score: cupShapeDepthScore, max: 20, detail: `${c.cupDepthPct.toFixed(1)}% depth, R²=${regression.r2}, ${above200DMA ? '>200DMA' : '<200DMA'}` },
+            { component: 'Cup Duration & Symmetry', score: durationSymScore, max: 10, detail: `${c.cupWeeks}w (${c.cupType}), rim diff ${c.rimDiffPct.toFixed(1)}%` },
+            { component: 'Handle Quality', score: handleQualityScore, max: 15, detail: c.handleLen > 0 ? `${c.handleLen}d, retrace ${handleRetracePct.toFixed(1)}%, pos ${handlePosition.toFixed(2)}` : 'No handle yet' },
+            { component: 'Handle Bullish Volume', score: handleVolScore, max: 20, detail: `${handleVolDetail.volumeTrend}, B/S ${handleVolDetail.bullishBearishRatio}x, CMF ${handleVolDetail.cmf}` },
+            { component: 'Breakout Vol & Price', score: breakoutScore, max: 20, detail: `BO Vol ${boVolRatio.toFixed(2)}x, RVOL ${boRvol}x, RSI ${rsi14?.toFixed(0) ?? '--'}` }
+        ],
+        cup: {
+            leftRimIndex: c.iL_d,
+            bottomIndex: c.iB_d,
+            rightRimIndex: c.iR_d,
+            leftRimTime: dailyCandles[c.iL_d].time,
+            bottomTime: dailyCandles[c.iB_d].time,
+            rightRimTime: dailyCandles[c.iR_d].time,
+            leftRimPrice: Number(c.L.toFixed(2)),
+            bottomPrice: Number(c.B.toFixed(2)),
+            rightRimPrice: Number(c.R.toFixed(2)),
+            depthPct: Number(c.cupDepthPct.toFixed(2)),
+            rimDiffPct: Number(c.rimDiffPct.toFixed(2)),
+            rightRimRecoveryPct: Number(c.rightRimRecoveryPct.toFixed(1)),
+            duration: c.cupWeeks,
+            durationUnit: 'w',
+            durationYears: Number((c.cupWeeks / 52).toFixed(1)),
+            cupType: c.cupType,
+            durationBalance: Number(c.durationBalance.toFixed(2)),
+            r2: regression.r2,
+            isVShaped
+        },
+        handle: {
+            duration: c.handleLen,
+            high: Number(c.handleHigh.toFixed(2)),
+            low: Number(c.handleLow.toFixed(2)),
+            depthPct: Number(handleDepthPct.toFixed(2)),
+            retracementPct: Number(handleRetracePct.toFixed(2)),
+            position: Number(handlePosition.toFixed(2)),
+            ...handleVolDetail
+        },
+        breakout: {
+            confirmed: isConfirmedBreakout,
+            ready: isBreakoutReady,
+            resistance: Number(resistance.toFixed(2)),
+            breakoutLevel: Number(breakoutLevel.toFixed(2)),
+            breakoutTime: boCandle.time,
+            breakoutVolumeRatio: Number(boVolRatio.toFixed(2)),
+            rvol: boRvol,
+            bodyPct: Number(boBodyPct.toFixed(1)),
+            closePosition: Number(boClosePos.toFixed(2))
+        },
+        retest,
+        falseBreakout,
+        indicators: {
+            price: Number(currentClose.toFixed(2)),
+            rsi14: rsi14 !== null ? Number(rsi14.toFixed(1)) : null,
+            rvol,
+            obv: Math.round(obvCurrent),
+            obvTrend: obvTrendPositive ? 'POSITIVE' : 'NEGATIVE',
+            cmf: cmf20,
+            ema9: ema9 !== null ? Number(ema9.toFixed(2)) : null,
+            ema20: ema20 !== null ? Number(ema20.toFixed(2)) : null,
+            ema50: ema50 !== null ? Number(ema50.toFixed(2)) : null,
+            ema200: ema200 !== null ? Number(ema200.toFixed(2)) : null,
+            sma200: sma200 !== null ? Number(sma200.toFixed(2)) : null,
+            above200DMA,
+            macdStatus: macd !== null && macdSignal !== null ? (macd > macdSignal ? 'BULLISH' : 'BEARISH') : 'NEUTRAL',
+            emaTrend: ema9 && ema20 ? (ema9 > ema20 ? 'BULLISH' : 'BEARISH') : 'NEUTRAL',
+            rs20,
+            rs60,
+            marketRegime: marketRegimeInfo.regime
+        },
+        tradePlan: {
+            entryPrice: Number(entryPrice.toFixed(2)),
+            stopLoss,
+            target1: Number(target1.toFixed(2)),
+            target2: Number(target2.toFixed(2)),
+            riskPerShare: Number(riskPerShare.toFixed(2)),
+            rewardRiskRatio: Number(rewardRiskRatio.toFixed(2)),
+            quantity
+        },
+        rejectionReasons
+    };
+}
+
 // ==================== CORE CUP & HANDLE DETECTION ====================
 
 export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOptions = {}) {
     const cfg = { ...DEFAULT_CUP_HANDLE_CONFIG, ...userOptions };
-    const timeframe = cfg.timeframe || '1mo';
+    const timeframe = cfg.timeframe || '8y';
+    if (timeframe === '8y') {
+        return detect8YearCupAndHandle(rawCandles, benchmarkCandles, userOptions);
+    }
     const isWeekly = timeframe === '1wk';
     const isMonthly = timeframe === '1mo';
     const minReq = isMonthly ? cfg.minMonthlyCandles : isWeekly ? cfg.minWeeklyCandles : cfg.minDailyCandles;

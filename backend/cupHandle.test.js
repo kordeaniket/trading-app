@@ -6,6 +6,10 @@ import {
     calcRSIArray,
     calcMACDArray,
     calcATRArray,
+    calcOBVArray,
+    calcCMFArray,
+    calcRVOL,
+    aggregateDailyToWeekly,
     fitQuadraticRegression,
     analyzeBenchmarkRegime,
     computeRelativeStrength,
@@ -212,4 +216,68 @@ test('Detects 10-year Monthly (1mo) Cup & Handle with Large Handle Volume', () =
     assert.ok(res.cup.duration >= 96, `Expected >= 96 months (8+ yrs), got ${res.cup.duration}`);
     assert.ok(res.cup.durationYears >= 8.0, `Expected >= 8.0 years, got ${res.cup.durationYears}`);
     assert.ok(res.handle.volumeRatio >= 1.3, `Expected large handle volume >= 1.3x, got ${res.handle.volumeRatio}`);
+});
+
+test('Detects 8-Year High Cup & Handle (Weekly Cup + Daily Handle Bullish Accumulation & Confirmed Breakout)', () => {
+    // Build ~320 daily bars (approx 64 weeks) with weekday timestamps (5 days/week)
+    const daily = [];
+    let epoch = 1609459200; // 2021-01-01
+    const pushDay = (open, high, low, close, volume) => {
+        // Advance to next weekday
+        let d = new Date(epoch * 1000);
+        while (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
+            epoch += 86400;
+            d = new Date(epoch * 1000);
+        }
+        daily.push({ time: epoch, open, high, low, close, volume });
+        epoch += 86400;
+    };
+
+    // 1. Prior uptrend: 210 days from 60 -> 100 (ensures 200 DMA is well below 100)
+    for (let i = 0; i < 210; i++) {
+        const c = 60 + (40 * i) / 209;
+        pushDay(c * 0.995, c * 1.005, c * 0.99, c, 300000);
+    }
+
+    // 2. Weekly U-shaped cup over 125 daily sessions (~25 weeks): 100 -> 76 (24% depth) -> 100
+    for (let i = 0; i < 125; i++) {
+        const x = (2 * i) / 124 - 1;
+        const c = 76 + 24 * (x * x);
+        pushDay(c * 0.995, c * 1.008, c * 0.992, c, 280000);
+    }
+
+    // 3. Daily handle (10 sessions): pullback then bullish accumulation with rising bullish volume & falling bearish volume
+    const handleBars = [
+        { o: 99.5, h: 100.2, l: 98.5, c: 98.6, v: 260000 }, // bear
+        { o: 98.6, h: 98.8, l: 96.8, c: 97.0, v: 210000 }, // bear (decreasing)
+        { o: 97.0, h: 97.2, l: 95.5, c: 95.8, v: 170000 }, // bear (decreasing)
+        { o: 95.8, h: 96.5, l: 95.2, c: 96.3, v: 320000 }, // bull
+        { o: 96.3, h: 97.6, l: 96.0, c: 97.4, v: 380000 }, // bull (increasing)
+        { o: 97.4, h: 97.8, l: 96.9, c: 97.0, v: 160000 }, // bear (low vol pullback)
+        { o: 97.0, h: 98.4, l: 96.9, c: 98.2, v: 420000 }, // bull (increasing)
+        { o: 98.2, h: 99.3, l: 98.0, c: 99.1, v: 470000 }, // bull (increasing)
+        { o: 99.1, h: 99.9, l: 98.9, c: 99.7, v: 520000 }, // bull near resistance
+        { o: 99.7, h: 100.3, l: 99.4, c: 100.1, v: 560000 } // bull near resistance
+    ];
+    for (const b of handleBars) pushDay(b.o, b.h, b.l, b.c, b.v);
+
+    // 4. Confirmed Breakout bar (close > 100.8, volume 900k >= 1.5x avg50 & RVOL > 1.5) + provisional bar
+    pushDay(100.2, 105.0, 100.0, 104.5, 950000);
+    pushDay(104.5, 105.5, 103.8, 105.0, 400000);
+
+    const obv = calcOBVArray(daily);
+    const cmf = calcCMFArray(daily, 20);
+    const weekly = aggregateDailyToWeekly(daily);
+    assert.equal(obv.length, daily.length);
+    assert.ok(cmf[daily.length - 1] !== null);
+    assert.ok(weekly.length >= 60);
+    assert.ok(calcRVOL(daily.map(d => d.volume), daily.length - 2, 20) > 1.5);
+
+    const res = detectCupAndHandle(daily, [], { timeframe: '8y' });
+    assert.equal(res.stage, 'Confirmed Breakout');
+    assert.equal(res.patternCompletionPct, 100);
+    assert.equal(res.handle.volumeTrend, 'BULLISH_ACCUMULATION');
+    assert.ok(res.handle.bullishBearishRatio > 1.5, `Expected B/S vol ratio > 1.5, got ${res.handle.bullishBearishRatio}`);
+    assert.ok(res.qualityScore >= 70, `Expected score >= 70, got ${res.qualityScore}`);
+    assert.ok(res.eightYearHigh >= 104.5);
 });

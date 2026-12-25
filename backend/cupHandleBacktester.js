@@ -128,10 +128,11 @@ function computeMetricsFromTrades(trades, totalBars, initialCapital, barsPerYear
 
 export function simulateStockBacktest(stockCandles, benchmarkCandles = [], userParams = {}, symbol = 'STOCK') {
     const params = { ...DEFAULT_BACKTEST_PARAMS, ...userParams };
+    const is8Y = params.timeframe === '8y';
     const isWeekly = params.timeframe === '1wk';
     const isMonthly = params.timeframe === '1mo';
-    const minWarmup = isMonthly ? 105 : isWeekly ? 420 : 225;
-    const step = 1;
+    const minWarmup = is8Y ? 300 : isMonthly ? 105 : isWeekly ? 420 : 225;
+    const step = is8Y ? 5 : 1;
 
     if (!stockCandles || stockCandles.length < minWarmup + 20) {
         return { trades: [], barsEvaluated: 0 };
@@ -161,7 +162,9 @@ export function simulateStockBacktest(stockCandles, benchmarkCandles = [], userP
         const targetStatusMatch =
             params.entryMode === 'retest'
                 ? detection.status === 'Breakout Retest'
-                : detection.status === 'Breakout Confirmed' || detection.status === 'Breakout Retest';
+                : detection.status === 'Confirmed Breakout' ||
+                  detection.status === 'Breakout Confirmed' ||
+                  detection.status === 'Breakout Retest';
 
         if (!targetStatusMatch) continue;
         if (detection.qualityScore < params.minScore) continue;

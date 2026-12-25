@@ -295,7 +295,7 @@ async function fetchFromAlphaVantageUS(symbol, timeframe) {
     }
 }
 
-export async function getMarketChartData(rawSymbol, market = 'NSE', timeframe = '1d') {
+export async function getMarketChartData(rawSymbol, market = 'NSE', timeframe = '1d', options = {}) {
     const cleanMarket = ['NSE', 'BSE', 'US'].includes(String(market).toUpperCase())
         ? String(market).toUpperCase()
         : 'NSE';
@@ -355,7 +355,8 @@ export async function getMarketChartData(rawSymbol, market = 'NSE', timeframe = 
         };
     }
 
-    const cacheKey = `${norm.providerSymbol}:${timeframe}`;
+    const effectiveRange = options.rangeOverride || tfConfig.yahooRange;
+    const cacheKey = `${norm.providerSymbol}:${timeframe}:${effectiveRange}`;
     const cached = chartCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
         return cached.data;
@@ -367,7 +368,7 @@ export async function getMarketChartData(rawSymbol, market = 'NSE', timeframe = 
 
     // Try Yahoo Finance Chart API
     if (Date.now() - lastRateLimitAt > 10000) {
-        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(norm.providerSymbol)}?interval=${tfConfig.yahooInterval}&range=${tfConfig.yahooRange}`;
+        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(norm.providerSymbol)}?interval=${tfConfig.yahooInterval}&range=${effectiveRange}`;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 7000);
 

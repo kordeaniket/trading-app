@@ -3092,7 +3092,10 @@ function getUniverseAndBenchmark(market = 'NSE', limit = 40) {
 
 app.get('/api/scan-cup-handle', async (req, res) => {
     try {
-        const timeframe = req.query.timeframe === '1wk' ? '1wk' : '1mo';
+        const rawTf = String(req.query.timeframe || '8y');
+        const timeframe = ['8y', '1mo', '1wk'].includes(rawTf) ? rawTf : '8y';
+        const dataTf = timeframe === '8y' ? '1d' : timeframe;
+        const dataOpts = timeframe === '8y' ? { rangeOverride: '10y' } : {};
         const market = req.query.market || 'NSE';
         const limit = Math.min(100, parseInt(req.query.limit) || 40);
         const capital = parseFloat(req.query.capital) || 100000;
@@ -3100,7 +3103,7 @@ app.get('/api/scan-cup-handle', async (req, res) => {
 
         const { market: cleanMarket, benchmarkSymbol, symbols } = getUniverseAndBenchmark(market, limit);
 
-        const benchRes = await getMarketChartData(benchmarkSymbol, 'US', timeframe);
+        const benchRes = await getMarketChartData(benchmarkSymbol, 'US', dataTf, dataOpts);
         const benchmarkCandles = benchRes?.candles || [];
         const marketRegime = analyzeBenchmarkRegime(benchmarkCandles);
 
@@ -3112,7 +3115,7 @@ app.get('/api/scan-cup-handle', async (req, res) => {
             const batch = symbols.slice(i, i + batchSize);
             await Promise.all(batch.map(async (sym) => {
                 try {
-                    const chart = await getMarketChartData(sym, cleanMarket, timeframe);
+                    const chart = await getMarketChartData(sym, cleanMarket, dataTf, dataOpts);
                     if (!chart || chart.status !== 'success' || chart.candles.length === 0) return;
 
                     const evalResult = detectCupAndHandle(chart.candles, benchmarkCandles, {
@@ -3124,10 +3127,12 @@ app.get('/api/scan-cup-handle', async (req, res) => {
                     const item = {
                         symbol: chart.symbol,
                         name: chart.name,
+                        sector: chart.sector || chart.exchange || cleanMarket,
                         market: cleanMarket,
                         exchange: chart.exchange,
                         currency: chart.currency,
                         timeframe,
+                        chartTimeframe: dataTf,
                         price: evalResult.indicators?.price ?? chart.latestPrice,
                         resistance: evalResult.breakout?.resistance ?? null,
                         cupDepthPct: evalResult.cup?.depthPct ?? null,
@@ -3179,7 +3184,7 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
     try {
         const {
             market = 'NSE',
-            timeframe = '1mo',
+            timeframe = '8y',
             limit = 15,
             entryMode = 'breakout_close',
             useVolumeFilter = true,
@@ -3189,10 +3194,12 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
             minScore = 65
         } = req.body || {};
 
-        const cleanTf = timeframe === '1wk' ? '1wk' : '1mo';
+        const cleanTf = ['8y', '1mo', '1wk'].includes(timeframe) ? timeframe : '8y';
+        const dataTf = cleanTf === '8y' ? '1d' : cleanTf;
+        const dataOpts = cleanTf === '8y' ? { rangeOverride: '10y' } : {};
         const { market: cleanMarket, benchmarkSymbol, symbols } = getUniverseAndBenchmark(market, Math.min(25, Number(limit) || 15));
 
-        const benchRes = await getMarketChartData(benchmarkSymbol, 'US', cleanTf);
+        const benchRes = await getMarketChartData(benchmarkSymbol, 'US', dataTf, dataOpts);
         const benchmarkCandles = benchRes?.candles || [];
 
         const universeData = [];
@@ -3201,7 +3208,7 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
             const batch = symbols.slice(i, i + batchSize);
             await Promise.all(batch.map(async (sym) => {
                 try {
-                    const chart = await getMarketChartData(sym, cleanMarket, cleanTf);
+                    const chart = await getMarketChartData(sym, cleanMarket, dataTf, dataOpts);
                     if (chart?.status === 'success' && chart.candles.length > 0) {
                         universeData.push({ symbol: chart.symbol, candles: chart.candles });
                     }

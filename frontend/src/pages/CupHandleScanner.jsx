@@ -9,20 +9,29 @@ import { useChartPreview } from '../context/ChartPreviewContext';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const STATUS_BADGE = {
+    'Confirmed Breakout': 'bg-emerald-50 text-emerald-700 border-emerald-200',
     'Breakout Confirmed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'Breakout Ready': 'bg-teal-50 text-teal-700 border-teal-200',
     'Breakout Retest': 'bg-teal-50 text-teal-700 border-teal-200',
+    'Handle Accumulation': 'bg-indigo-50 text-indigo-700 border-indigo-200',
     'Handle Completed': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'Handle Formation': 'bg-blue-50 text-blue-700 border-blue-200',
     'Handle Forming': 'bg-blue-50 text-blue-700 border-blue-200',
     'Breakout Attempt': 'bg-amber-50 text-amber-700 border-amber-200',
+    'Right Rim Recovery': 'bg-purple-50 text-purple-700 border-purple-200',
     'Cup Completed': 'bg-purple-50 text-purple-700 border-purple-200',
+    'Cup Formation': 'bg-gray-100 text-gray-700 border-gray-200',
     'Forming Cup': 'bg-gray-100 text-gray-700 border-gray-200',
     'Failed Breakout': 'bg-rose-50 text-rose-700 border-rose-200',
     'Invalidated Pattern': 'bg-rose-50 text-rose-700 border-rose-200'
 };
 
 const TIER_BADGE = {
+    'Excellent Setup': 'bg-emerald-600 text-white',
     Excellent: 'bg-emerald-600 text-white',
+    'Strong Watchlist': 'bg-indigo-600 text-white',
     Good: 'bg-indigo-600 text-white',
+    'Developing Pattern': 'bg-amber-500 text-white',
     Watchlist: 'bg-amber-500 text-white',
     Reject: 'bg-rose-600 text-white'
 };
@@ -32,7 +41,7 @@ export default function CupHandleScanner() {
 
     const [activeTab, setActiveTab] = useState('active'); // 'active' | 'failed' | 'backtest'
     const [market, setMarket] = useState('NSE');
-    const [timeframe, setTimeframe] = useState('1mo');
+    const [timeframe, setTimeframe] = useState('8y');
     const [capital, setCapital] = useState(100000);
     const [riskPct, setRiskPct] = useState(1.0);
     const [sortBy, setSortBy] = useState('score');
@@ -152,7 +161,7 @@ export default function CupHandleScanner() {
                             )}
                         </div>
                         <p className="text-gray-500 text-[11px]">
-                            Multi-decade (8–30+ Yr) U-shape regression · Large handle volume · Confirmed breakouts
+                            8-Year High Cup & Handle · Weekly Cup + Daily Handle Accumulation · OBV, CMF, RVOL & Breakout Confirmation
                         </p>
                     </div>
                 </div>
@@ -174,6 +183,7 @@ export default function CupHandleScanner() {
 
                     <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                         {[
+                            { id: '8y', label: '8Y High (1W+1D)' },
                             { id: '1mo', label: '1M (8–30+ Yr)' },
                             { id: '1wk', label: '1W (8–30+ Yr)' }
                         ].map((tf) => (
@@ -295,17 +305,16 @@ export default function CupHandleScanner() {
                             <table className="w-full text-left border-collapse text-xs">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-                                        <th className="py-2 px-2.5">Symbol</th>
-                                        <th className="py-2 px-2.5">Status</th>
-                                        <th className="py-2 px-2.5 text-right">Price</th>
+                                        <th className="py-2 px-2.5">Symbol / Sector</th>
+                                        <th className="py-2 px-2.5">Stage / Comp%</th>
+                                        <th className="py-2 px-2.5 text-right">Price / 8Y High</th>
                                         <th className="py-2 px-2.5 text-right">Score</th>
+                                        <th className="py-2 px-2.5 text-right">Rims (L / B / R)</th>
                                         <th className="py-2 px-2.5 text-right">Cup Depth / Dur</th>
-                                        <th className="py-2 px-2.5 text-right">Rim / R²</th>
-                                        <th className="py-2 px-2.5 text-right">Handle / Vol</th>
-                                        <th className="py-2 px-2.5 text-right">BO Vol / RSI</th>
-                                        <th className="py-2 px-2.5">MACD / EMA</th>
-                                        <th className="py-2 px-2.5 text-right">RS20</th>
-                                        <th className="py-2 px-2.5 text-right">Res / Entry</th>
+                                        <th className="py-2 px-2.5 text-right">Handle H/L / Ret</th>
+                                        <th className="py-2 px-2.5">Handle Vol / B:S</th>
+                                        <th className="py-2 px-2.5 text-right">RVOL / OBV / CMF</th>
+                                        <th className="py-2 px-2.5 text-right">Res / Dist%</th>
                                         <th className="py-2 px-2.5 text-right">SL / T1 / T2</th>
                                         <th className="py-2 px-2.5 text-right">R:R / Qty</th>
                                         <th className="py-2 px-2.5 text-center">Details</th>
@@ -316,31 +325,38 @@ export default function CupHandleScanner() {
                                         const isExpanded = expandedRow === row.symbol;
                                         const rowMarket = row.market || market;
                                         const rowTf = row.timeframe || timeframe;
-                                        const rowStatus = row.status || 'Breakout Attempt';
-                                        const rowTier = row.classification || 'Watchlist';
+                                        const chartTf = row.chartTimeframe || (rowTf === '8y' ? '1d' : rowTf);
+                                        const rowStatus = row.stage || row.status || 'Cup Formation';
+                                        const rowTier = row.classification || 'Developing Pattern';
+                                        const volTrend = row.handle?.volumeTrend || 'NEUTRAL';
                                         return (
                                             <React.Fragment key={`${rowMarket}:${row.symbol}:${idx}`}>
                                                 <tr className="hover:bg-gray-50/80 transition-colors">
                                                     <td className="py-2 px-2.5">
                                                         <button
                                                             type="button"
-                                                            onClick={() => openChart(row.symbol, rowMarket, rowTf, row.cup ? row : null)}
+                                                            onClick={() => openChart(row.symbol, rowMarket, chartTf, row.cup ? row : null)}
                                                             className="font-bold text-gray-900 hover:text-indigo-600 flex items-center gap-1"
                                                             title="Open Chart with Pattern Overlay"
                                                         >
                                                             {row.symbol}
                                                             <LineChart className="w-3.5 h-3.5 text-indigo-500" />
                                                         </button>
-                                                        <p className="text-[10px] text-gray-400 truncate max-w-[120px]">{row.name || row.symbol} · {row.exchange || rowMarket}</p>
+                                                        <p className="text-[10px] text-gray-400 truncate max-w-[130px]">{row.name || row.symbol} · {row.sector || row.exchange || rowMarket}</p>
                                                     </td>
                                                     <td className="py-2 px-2.5">
                                                         <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold border ${STATUS_BADGE[rowStatus] || 'bg-gray-100 text-gray-700'}`}>
                                                             {rowStatus}
                                                         </span>
-                                                        <p className="text-[10px] text-gray-400 mt-0.5">{rowTf.toUpperCase()}</p>
+                                                        <p className="text-[10px] text-gray-500 mt-0.5">
+                                                            {row.patternCompletionPct !== undefined ? `${row.patternCompletionPct}% complete` : rowTf.toUpperCase()}
+                                                        </p>
                                                     </td>
-                                                    <td className="py-2 px-2.5 text-right font-bold text-gray-900">
-                                                        {currSymbol}{row.price ?? '--'}
+                                                    <td className="py-2 px-2.5 text-right">
+                                                        <div className="font-bold text-gray-900">{currSymbol}{row.price ?? '--'}</div>
+                                                        <div className="text-[10px] text-gray-500">
+                                                            {row.eightYearHigh ? `8Y: ${currSymbol}${row.eightYearHigh} (-${row.distFrom8YrHighPct ?? 0}%)` : `RSI ${row.indicators?.rsi14 ?? '--'}`}
+                                                        </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
                                                         <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${TIER_BADGE[rowTier] || 'bg-gray-600 text-white'}`}>
@@ -348,41 +364,49 @@ export default function CupHandleScanner() {
                                                         </span>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
-                                                        <div className="font-semibold text-gray-800">{row.cup?.depthPct ?? row.cupDepthPct ?? '--'}%</div>
+                                                        <div className="text-[10px] text-gray-800 font-semibold">
+                                                            L:{row.cup?.leftRimPrice ?? '--'} · R:{row.cup?.rightRimPrice ?? '--'}
+                                                        </div>
                                                         <div className="text-[10px] text-gray-400">
-                                                            {row.cup?.durationYears ? `${row.cup.durationYears} yrs (${row.cup.duration} bars)` : `${row.cup?.duration ?? '--'} bars`}
+                                                            B:{row.cup?.bottomPrice ?? '--'} (R² {row.cup?.r2 ?? '--'})
                                                         </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
-                                                        <div className="font-semibold text-gray-800">{row.cup?.rimDiffPct ?? '--'}%</div>
-                                                        <div className="text-[10px] text-indigo-600">R² {row.cup?.r2 ?? '--'}</div>
+                                                        <div className="font-semibold text-gray-800">{row.cup?.depthPct ?? row.cupDepthPct ?? '--'}%</div>
+                                                        <div className="text-[10px] text-gray-400">
+                                                            {row.cup?.duration ?? '--'}{row.cup?.durationUnit || ' bars'} {row.cup?.cupType === 'MEGA_CUP' ? '· MEGA' : ''}
+                                                        </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
                                                         <div className="font-semibold text-gray-800">
-                                                            {row.handle?.duration > 0 ? `${row.handle.retracementPct}% (${row.handle.depthPct}%)` : (row.handleRetracement ? `${row.handleRetracement}%` : '--')}
+                                                            {row.handle?.duration > 0 ? `${row.handle.high}/${row.handle.low}` : '--'}
                                                         </div>
                                                         <div className="text-[10px] text-gray-400">
-                                                            Vol {row.handle?.volumeRatio ?? '--'}x
+                                                            Ret {row.handle?.retracementPct ?? row.handleRetracement ?? '--'}% ({row.handle?.duration ?? 0}d)
                                                         </div>
-                                                    </td>
-                                                    <td className="py-2 px-2.5 text-right">
-                                                        <div className="font-semibold text-gray-800">{row.breakout?.breakoutVolumeRatio ?? row.volumeMultiplier ?? '--'}x</div>
-                                                        <div className="text-[10px] text-gray-500">RSI {row.indicators?.rsi14 ?? row.rsi ?? '--'}</div>
                                                     </td>
                                                     <td className="py-2 px-2.5">
-                                                        <div className={`text-[10px] font-semibold ${row.indicators?.macdStatus === 'BULLISH' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                            MACD: {row.indicators?.macdStatus}
+                                                        <div className={`text-[10px] font-bold ${
+                                                            volTrend === 'BULLISH_ACCUMULATION' ? 'text-emerald-600' :
+                                                            volTrend === 'BEARISH_DISTRIBUTION' ? 'text-rose-600' : 'text-gray-600'
+                                                        }`}>
+                                                            {volTrend.replace('_', ' ')}
                                                         </div>
-                                                        <div className={`text-[10px] ${row.indicators?.emaTrend === 'BULLISH' ? 'text-emerald-600' : 'text-gray-500'}`}>
-                                                            EMA: {row.indicators?.emaTrend}
+                                                        <div className="text-[10px] text-gray-500">
+                                                            B/S: {row.handle?.bullishBearishRatio ?? row.handle?.volumeRatio ?? '--'}x
                                                         </div>
-                                                    </td>
-                                                    <td className={`py-2 px-2.5 text-right font-bold ${(row.indicators?.rs20 ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                        {row.indicators?.rs20 !== null && row.indicators?.rs20 !== undefined ? `${row.indicators.rs20 > 0 ? '+' : ''}${row.indicators.rs20}%` : '--'}
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
-                                                        <div className="text-gray-500 text-[10px]">R: {currSymbol}{row.breakout?.resistance}</div>
-                                                        <div className="font-semibold text-gray-900">E: {currSymbol}{row.tradePlan?.entryPrice}</div>
+                                                        <div className="font-semibold text-gray-800">RVOL {row.indicators?.rvol ?? row.breakout?.rvol ?? '--'}x</div>
+                                                        <div className={`text-[10px] ${(row.indicators?.cmf ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                            OBV {row.indicators?.obvTrend ?? '--'} · CMF {row.indicators?.cmf ?? '--'}
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-2 px-2.5 text-right">
+                                                        <div className="font-semibold text-gray-900">{currSymbol}{row.breakout?.resistance ?? '--'}</div>
+                                                        <div className="text-[10px] text-indigo-600">
+                                                            Dist: {row.distanceFromBreakoutPct !== undefined ? `${row.distanceFromBreakoutPct}%` : '--'}
+                                                        </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
                                                         <div className="text-rose-600 font-semibold">SL: {currSymbol}{row.tradePlan?.stopLoss}</div>
@@ -406,7 +430,7 @@ export default function CupHandleScanner() {
                                                 </tr>
                                                 {isExpanded && (
                                                     <tr className="bg-gray-50">
-                                                        <td colSpan="14" className="p-3">
+                                                        <td colSpan="13" className="p-3">
                                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                                                 <div className="md:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
                                                                     {row.scoreBreakdown?.map((s) => (
