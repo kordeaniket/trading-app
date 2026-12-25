@@ -14,7 +14,7 @@ const TIMEFRAME_MAP = {
     '1h':  { label: '1h',  supported: true,  yahooInterval: '1h',  yahooRange: '6mo',  ttlMs: 2 * 60 * 1000,  dataQuality: 'INTRADAY_DELAYED' },
     '4h':  { label: '4h',  supported: false, reason: '4-hour interval is not natively provided by Yahoo Finance; intraday candles are never resampled/fabricated.' },
     '1d':  { label: '1D',  supported: true,  yahooInterval: '1d',  yahooRange: '2y',   ttlMs: 5 * 60 * 1000,  dataQuality: 'HISTORICAL_EOD' },
-    '1wk': { label: '1W',  supported: true,  yahooInterval: '1wk', yahooRange: '5y',   ttlMs: 10 * 60 * 1000, dataQuality: 'HISTORICAL_EOD' },
+    '1wk': { label: '1W',  supported: true,  yahooInterval: '1wk', yahooRange: 'max',  ttlMs: 10 * 60 * 1000, dataQuality: 'HISTORICAL_EOD' },
     '1mo': { label: '1M',  supported: true,  yahooInterval: '1mo', yahooRange: 'max',  ttlMs: 15 * 60 * 1000, dataQuality: 'HISTORICAL_EOD' }
 };
 

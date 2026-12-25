@@ -32,7 +32,7 @@ export default function CupHandleScanner() {
 
     const [activeTab, setActiveTab] = useState('active'); // 'active' | 'failed' | 'backtest'
     const [market, setMarket] = useState('NSE');
-    const [timeframe, setTimeframe] = useState('1d');
+    const [timeframe, setTimeframe] = useState('1mo');
     const [capital, setCapital] = useState(100000);
     const [riskPct, setRiskPct] = useState(1.0);
     const [sortBy, setSortBy] = useState('score');
@@ -152,7 +152,7 @@ export default function CupHandleScanner() {
                             )}
                         </div>
                         <p className="text-gray-500 text-[11px]">
-                            Quadratic U-shape regression · Volume contraction · Relative strength · 100-pt scoring
+                            Multi-decade (8–30+ Yr) U-shape regression · Large handle volume · Confirmed breakouts
                         </p>
                     </div>
                 </div>
@@ -174,8 +174,8 @@ export default function CupHandleScanner() {
 
                     <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                         {[
-                            { id: '1d', label: '1D' },
-                            { id: '1wk', label: '1W' }
+                            { id: '1mo', label: '1M (8–30+ Yr)' },
+                            { id: '1wk', label: '1W (8–30+ Yr)' }
                         ].map((tf) => (
                             <button
                                 key={tf.id}
@@ -349,7 +349,9 @@ export default function CupHandleScanner() {
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
                                                         <div className="font-semibold text-gray-800">{row.cup?.depthPct ?? row.cupDepthPct ?? '--'}%</div>
-                                                        <div className="text-[10px] text-gray-400">{row.cup?.duration ?? '--'} bars</div>
+                                                        <div className="text-[10px] text-gray-400">
+                                                            {row.cup?.durationYears ? `${row.cup.durationYears} yrs (${row.cup.duration} bars)` : `${row.cup?.duration ?? '--'} bars`}
+                                                        </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
                                                         <div className="font-semibold text-gray-800">{row.cup?.rimDiffPct ?? '--'}%</div>

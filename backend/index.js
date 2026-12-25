@@ -3092,7 +3092,7 @@ function getUniverseAndBenchmark(market = 'NSE', limit = 40) {
 
 app.get('/api/scan-cup-handle', async (req, res) => {
     try {
-        const timeframe = req.query.timeframe === '1wk' ? '1wk' : '1d';
+        const timeframe = req.query.timeframe === '1wk' ? '1wk' : '1mo';
         const market = req.query.market || 'NSE';
         const limit = Math.min(100, parseInt(req.query.limit) || 40);
         const capital = parseFloat(req.query.capital) || 100000;
@@ -3179,7 +3179,7 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
     try {
         const {
             market = 'NSE',
-            timeframe = '1d',
+            timeframe = '1mo',
             limit = 15,
             entryMode = 'breakout_close',
             useVolumeFilter = true,
@@ -3189,7 +3189,7 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
             minScore = 65
         } = req.body || {};
 
-        const cleanTf = timeframe === '1wk' ? '1wk' : '1d';
+        const cleanTf = timeframe === '1wk' ? '1wk' : '1mo';
         const { market: cleanMarket, benchmarkSymbol, symbols } = getUniverseAndBenchmark(market, Math.min(25, Number(limit) || 15));
 
         const benchRes = await getMarketChartData(benchmarkSymbol, 'US', cleanTf);

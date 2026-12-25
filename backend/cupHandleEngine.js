@@ -6,13 +6,21 @@
 export const DEFAULT_CUP_HANDLE_CONFIG = {
     // Data & duration
     minDailyCandles: 220,
-    minWeeklyCandles: 80,
+    minWeeklyCandles: 416,       // 8+ years of weekly candles
+    minMonthlyCandles: 96,       // 8+ years of monthly candles
     cupMinLenDaily: 35,
     cupMaxLenDaily: 130,
-    cupMinLenWeekly: 10,
-    cupMaxLenWeekly: 45,
+    cupMinLenWeekly: 400,        // ~7.7–30+ years on Weekly
+    cupMaxLenWeekly: 1600,
+    cupMinLenMonthly: 96,        // 8 years to 35 years on Monthly
+    cupMaxLenMonthly: 420,
     handleMinLen: 5,
     handleMaxLen: 25,
+    handleMinLenMonthly: 3,
+    handleMaxLenMonthly: 24,
+    handleMinLenWeekly: 6,
+    handleMaxLenWeekly: 52,
+    preferLargeHandleVolume: true,
 
     // Prior uptrend
     minPriorAdvancePct: 20,
@@ -312,16 +320,17 @@ export function computeRelativeStrength(stockCandles, benchmarkCandles, lookback
 
 export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOptions = {}) {
     const cfg = { ...DEFAULT_CUP_HANDLE_CONFIG, ...userOptions };
-    const timeframe = cfg.timeframe || '1d';
+    const timeframe = cfg.timeframe || '1mo';
     const isWeekly = timeframe === '1wk';
-    const minReq = isWeekly ? cfg.minWeeklyCandles : cfg.minDailyCandles;
+    const isMonthly = timeframe === '1mo';
+    const minReq = isMonthly ? cfg.minMonthlyCandles : isWeekly ? cfg.minWeeklyCandles : cfg.minDailyCandles;
 
     if (!Array.isArray(rawCandles) || rawCandles.length < minReq) {
         return {
             status: 'No Pattern',
             qualityScore: 0,
             classification: 'Reject',
-            rejectionReasons: [`Insufficient history: ${rawCandles?.length || 0} candles (need ${minReq}+).`],
+            rejectionReasons: [`Insufficient history: ${rawCandles?.length || 0} candles (need ${minReq}+ for 8+ years).`],
             detectionTimestamp: new Date().toISOString()
         };
     }
@@ -380,27 +389,30 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
     const rs60 = computeRelativeStrength(candles, benchmarkCandles, 60);
 
     // Search best Cup + Handle candidate across valid lookback windows
-    const cupMinLen = isWeekly ? cfg.cupMinLenWeekly : cfg.cupMinLenDaily;
-    const cupMaxLen = isWeekly ? cfg.cupMaxLenWeekly : cfg.cupMaxLenDaily;
+    const cupMinLen = isMonthly ? cfg.cupMinLenMonthly : isWeekly ? cfg.cupMinLenWeekly : cfg.cupMinLenDaily;
+    const cupMaxLen = isMonthly ? cfg.cupMaxLenMonthly : isWeekly ? cfg.cupMaxLenWeekly : cfg.cupMaxLenDaily;
+    const handleMinLen = isMonthly ? cfg.handleMinLenMonthly : isWeekly ? cfg.handleMinLenWeekly : cfg.handleMinLen;
+    const handleMaxLen = isMonthly ? cfg.handleMaxLenMonthly : isWeekly ? cfg.handleMaxLenWeekly : cfg.handleMaxLen;
+    const cupStep = isMonthly ? 2 : isWeekly ? 8 : 3;
 
     let bestCandidate = null;
 
     // Also allow breakout up to 10 bars ago for retest/false breakout tracking
-    const maxBreakoutAge = cfg.falseBreakoutWindow;
+    const maxBreakoutAge = isMonthly ? 4 : cfg.falseBreakoutWindow;
 
-    for (let handleLen = 0; handleLen <= cfg.handleMaxLen; handleLen++) {
+    for (let handleLen = 0; handleLen <= handleMaxLen; handleLen++) {
         // 0 means "Forming Cup / Cup Completed without handle"
-        if (handleLen > 0 && handleLen < cfg.handleMinLen) continue;
+        if (handleLen > 0 && handleLen < handleMinLen) continue;
 
         for (let postBreakAge = 0; postBreakAge <= (handleLen > 0 ? maxBreakoutAge : 0); postBreakAge++) {
             const iR = lastIdx - handleLen - postBreakAge;
-            if (iR < cupMinLen + 20) continue;
+            if (iR < cupMinLen + 6) continue;
 
             // Find local right rim peak around iR
             const R = highs[iR];
-            for (let cupLen = cupMinLen; cupLen <= cupMaxLen; cupLen += 3) {
+            for (let cupLen = cupMinLen; cupLen <= cupMaxLen; cupLen += cupStep) {
                 const iL = iR - cupLen;
-                if (iL < 20) continue;
+                if (iL < 4) continue;
 
                 // Ensure iL is a meaningful local swing high
                 const leftWindow = highs.slice(Math.max(0, iL - 5), Math.min(candles.length, iL + 6));
@@ -435,7 +447,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
                 let handleSlice = [];
                 if (handleLen > 0) {
                     handleSlice = candles.slice(iR + 1, iR + 1 + handleLen);
-                    if (handleSlice.length < cfg.handleMinLen) continue;
+                    if (handleSlice.length < handleMinLen) continue;
                     handleHigh = Math.max(...handleSlice.map(c => c.high));
                     handleLow = Math.min(...handleSlice.map(c => c.low));
                     const cupHeight = Math.max(0.01, R - B);
@@ -454,7 +466,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
                 const prelimScore =
                     (10 - Math.min(10, rimDiffPct)) * 2 +
                     durationBalance * 15 +
-                    (handleLen >= cfg.handleMinLen ? 20 : 0) +
+                    (handleLen >= handleMinLen ? 20 : 0) +
                     boBonus -
                     postBreakAge * 1.5;
 
@@ -609,7 +621,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
         }
     }
 
-    // 7. Handle Volume Contraction (10 pts)
+    // 7. Handle Volume Analysis (Large Handle Volume = Institutional Accumulation on Macro Charts)
     const cupVolSlice = volumes.slice(c.iL, c.iR + 1);
     const cupRecoveryVolSlice = volumes.slice(c.iB, c.iR + 1);
     const cupAvgVol = cupVolSlice.reduce((a, b) => a + b, 0) / (cupVolSlice.length || 1);
@@ -622,12 +634,22 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
 
     let handleVolScore = 0;
     if (c.handleLen > 0) {
-        if (volContractionRatio < cfg.maxVolumeContractionRatio) handleVolScore += 6;
-        else if (volContractionRatio < 1.0) handleVolScore += 3;
-        else rejectionReasons.push(`Rising/heavy handle volume (contraction ratio ${volContractionRatio.toFixed(2)}).`);
+        if (isMonthly || isWeekly || cfg.preferLargeHandleVolume) {
+            // Reward large institutional volume during the handle & recovery
+            if (handleVolRatio >= 1.3) handleVolScore += 6;
+            else if (handleVolRatio >= 1.0) handleVolScore += 4;
+            else handleVolScore += 1;
 
-        if (handleVolRatio < 0.85) handleVolScore += 4;
-        else if (handleVolRatio < 1.05) handleVolScore += 2;
+            if (volContractionRatio >= 1.1) handleVolScore += 4;
+            else if (volContractionRatio >= 0.85) handleVolScore += 2;
+        } else {
+            if (volContractionRatio < cfg.maxVolumeContractionRatio) handleVolScore += 6;
+            else if (volContractionRatio < 1.0) handleVolScore += 3;
+            else rejectionReasons.push(`Rising/heavy handle volume (contraction ratio ${volContractionRatio.toFixed(2)}).`);
+
+            if (handleVolRatio < 0.85) handleVolScore += 4;
+            else if (handleVolRatio < 1.05) handleVolScore += 2;
+        }
     }
 
     // 8. Breakout Detection, Candle Quality & Volume (10 pts)
@@ -750,7 +772,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
         status = 'Breakout Confirmed';
     } else if (c.handleLen > 0 && hasBreakoutAttempt) {
         status = 'Breakout Attempt';
-    } else if (c.handleLen >= cfg.handleMinLen && currentClose >= c.handleLow) {
+    } else if (c.handleLen >= handleMinLen && currentClose >= c.handleLow) {
         status = currentClose >= resistance * 0.97 ? 'Handle Completed' : 'Handle Forming';
     } else if (c.handleLen === 0) {
         status = currentClose >= c.L * 0.94 ? 'Cup Completed' : 'Forming Cup';
@@ -802,7 +824,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
             { component: 'Rim Similarity', score: rimScore, max: 10, detail: `${c.rimDiffPct.toFixed(2)}% diff` },
             { component: 'Duration & Balance', score: durationScore, max: 10, detail: `${c.cupLen} bars, balance ${c.durationBalance.toFixed(2)}` },
             { component: 'Handle Position & Depth', score: handleScore, max: 15, detail: c.handleLen > 0 ? `Pos ${handlePosition.toFixed(2)}, retrace ${handleRetracePct.toFixed(1)}%` : 'No handle' },
-            { component: 'Handle Volume Contraction', score: handleVolScore, max: 10, detail: c.handleLen > 0 ? `Contraction ${volContractionRatio.toFixed(2)}x` : 'N/A' },
+            { component: 'Handle Volume', score: handleVolScore, max: 10, detail: c.handleLen > 0 ? `Handle Vol ${handleVolRatio.toFixed(2)}x (vs Cup ${volContractionRatio.toFixed(2)}x)` : 'N/A' },
             { component: 'Breakout Quality & Vol', score: breakoutScore, max: 10, detail: `Vol ${boVolRatio.toFixed(2)}x, Body ${boBodyPct.toFixed(0)}%` },
             { component: 'RS & Market Trend', score: rsMarketScore, max: 10, detail: `RS20 ${rs20 ?? '--'}%, Market ${marketRegimeInfo.regime}` }
         ],
@@ -819,6 +841,7 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
             depthPct: Number(c.cupDepthPct.toFixed(2)),
             rimDiffPct: Number(c.rimDiffPct.toFixed(2)),
             duration: c.cupLen,
+            durationYears: Number((c.cupLen / (isMonthly ? 12 : isWeekly ? 52 : 252)).toFixed(1)),
             leftDuration: c.leftDur,
             rightDuration: c.rightDur,
             durationBalance: Number(c.durationBalance.toFixed(2)),

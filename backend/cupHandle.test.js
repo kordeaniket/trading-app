@@ -175,3 +175,41 @@ test('Backtester executes with zero look-ahead bias and computes valid metrics',
     assert.ok(sim.trades.length >= 1, 'Expected at least 1 simulated trade');
     assert.ok(sim.trades[0].entryIdx > 240, 'Entry must occur on next session after breakout');
 });
+
+test('Detects 10-year Monthly (1mo) Cup & Handle with Large Handle Volume', () => {
+    const prices = [];
+    // 1. 12-bar prior uptrend
+    for (let i = 0; i < 12; i++) prices.push(50 + (50 * i) / 11);
+    // 2. 120-month (10-year) U-shaped cup: 100 -> 72 (28% depth) -> 100
+    for (let i = 0; i < 120; i++) {
+        const x = (2 * i) / 119 - 1;
+        prices.push(72 + 28 * (x * x));
+    }
+    // 3. 6-month handle: 99 -> 94 -> 99
+    prices.push(99, 97, 94.5, 95.5, 97.5, 99.2);
+
+    const candles = prices.map((close, idx) => ({
+        time: 1000000000 + idx * 2592000,
+        open: Number((close * 0.99).toFixed(2)),
+        high: Number((close * 1.01).toFixed(2)),
+        low: Number((close * 0.99).toFixed(2)),
+        close: Number(close.toFixed(2)),
+        volume: 500000
+    }));
+
+    // Large handle volume (2.2x normal)
+    for (let i = candles.length - 6; i < candles.length; i++) {
+        candles[i].volume = 1100000;
+    }
+
+    // Confirmed breakout bar + 1 extra incomplete bar
+    const lastT = candles[candles.length - 1].time;
+    candles.push({ time: lastT + 2592000, open: 99.5, high: 106, low: 99.2, close: 105.5, volume: 1500000 });
+    candles.push({ time: lastT + 2 * 2592000, open: 105.5, high: 107, low: 104, close: 106, volume: 800000 });
+
+    const res = detectCupAndHandle(candles, [], { timeframe: '1mo' });
+    assert.equal(res.status, 'Breakout Confirmed');
+    assert.ok(res.cup.duration >= 96, `Expected >= 96 months (8+ yrs), got ${res.cup.duration}`);
+    assert.ok(res.cup.durationYears >= 8.0, `Expected >= 8.0 years, got ${res.cup.durationYears}`);
+    assert.ok(res.handle.volumeRatio >= 1.3, `Expected large handle volume >= 1.3x, got ${res.handle.volumeRatio}`);
+});

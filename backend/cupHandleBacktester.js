@@ -129,7 +129,8 @@ function computeMetricsFromTrades(trades, totalBars, initialCapital, barsPerYear
 export function simulateStockBacktest(stockCandles, benchmarkCandles = [], userParams = {}, symbol = 'STOCK') {
     const params = { ...DEFAULT_BACKTEST_PARAMS, ...userParams };
     const isWeekly = params.timeframe === '1wk';
-    const minWarmup = isWeekly ? 85 : 225;
+    const isMonthly = params.timeframe === '1mo';
+    const minWarmup = isMonthly ? 105 : isWeekly ? 420 : 225;
     const step = 1;
 
     if (!stockCandles || stockCandles.length < minWarmup + 20) {
@@ -240,7 +241,7 @@ export function simulateStockBacktest(stockCandles, benchmarkCandles = [], userP
 
 export function runUniverseBacktest(universeData, benchmarkCandles, userParams = {}) {
     const params = { ...DEFAULT_BACKTEST_PARAMS, ...userParams };
-    const barsPerYear = params.timeframe === '1wk' ? 52 : 252;
+    const barsPerYear = params.timeframe === '1mo' ? 12 : params.timeframe === '1wk' ? 52 : 252;
 
     const allTrades = [];
     let totalBars = 0;
