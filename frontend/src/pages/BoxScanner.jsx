@@ -17,6 +17,7 @@ export default function BoxScanner() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [timeframe, setTimeframe] = useState('1d');
+    const [setupFilter, setSetupFilter] = useState('ALL'); // ALL | BREAKOUT | RETEST | PREDICTION
 
     const fetchSetups = async () => {
         setLoading(true);
@@ -68,6 +69,24 @@ export default function BoxScanner() {
 
     const bullCount = setups.filter(s => s.type?.includes('BULLISH')).length;
     const bearCount = setups.filter(s => s.type?.includes('BEARISH')).length;
+    const retestCount = setups.filter(s => s.type?.includes('RETEST')).length;
+    const coilCount = setups.filter(s => s.type?.includes('AT_')).length;
+
+    const filteredSetups = setups.filter(s => {
+        if (setupFilter === 'BREAKOUT') return s.type === 'BOX_BREAKOUT_BULLISH' || s.type === 'BOX_BREAKDOWN_BEARISH';
+        if (setupFilter === 'RETEST') return s.type?.includes('RETEST');
+        if (setupFilter === 'PREDICTION') return s.type?.includes('AT_');
+        return true;
+    });
+
+    const getSetupLabel = (setup) => {
+        if (setup.type === 'BOX_BREAKOUT_BULLISH') return 'Confirmed Breakout';
+        if (setup.type === 'BOX_BREAKDOWN_BEARISH') return 'Confirmed Breakdown';
+        if (setup.type === 'BOX_RETEST_BULLISH') return 'Breakout Retest';
+        if (setup.type === 'BOX_RETEST_BEARISH') return 'Breakdown Retest';
+        if (setup.type === 'AT_RESISTANCE_BULLISH') return 'Pre-Breakout Coil';
+        return 'Pre-Breakdown Coil';
+    };
 
     return (
         <div className="p-3 md:p-4 max-w-[1440px] mx-auto text-gray-900 font-sans">
@@ -133,137 +152,151 @@ export default function BoxScanner() {
                 </div>
             ) : (
                 <>
-                    {/* Summary Strip */}
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                        <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
-                            <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">{bullCount} Breakouts</span>
+                    {/* Summary Strip & Setup Filter */}
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                                <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">{bullCount} Bullish</span>
+                            </div>
+                            <div className="bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                                <ArrowDownRight className="w-3.5 h-3.5 text-rose-600" />
+                                <span className="text-[11px] font-semibold text-rose-700 tabular-nums">{bearCount} Bearish</span>
+                            </div>
+                            <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                                <Activity className="w-3.5 h-3.5 text-indigo-600" />
+                                <span className="text-[11px] font-semibold text-indigo-700 tabular-nums">{retestCount} Retests · {coilCount} Coils</span>
+                            </div>
                         </div>
-                        <div className="bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
-                            <ArrowDownRight className="w-3.5 h-3.5 text-rose-600" />
-                            <span className="text-[11px] font-semibold text-rose-700 tabular-nums">{bearCount} Breakdowns</span>
-                        </div>
-                        <div className="bg-white border border-gray-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
-                            <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                            <span className="text-[11px] font-semibold text-gray-700 tabular-nums">{setups.length} Total · {timeframe.toUpperCase()}</span>
+
+                        <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+                            {[
+                                { id: 'ALL', label: `All (${setups.length})` },
+                                { id: 'BREAKOUT', label: 'Breakout / BD' },
+                                { id: 'RETEST', label: `Retest (${retestCount})` },
+                                { id: 'PREDICTION', label: `Prediction (${coilCount})` }
+                            ].map((f) => (
+                                <button
+                                    key={f.id}
+                                    onClick={() => setSetupFilter(f.id)}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${setupFilter === f.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}`}
+                                >
+                                    {f.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {setups.map((setup, idx) => {
-                            const bull = isBull(setup);
-                            const price = getPrice(setup);
-                            const volRatio = getVolRatio(setup);
-                            const rsi = getRSI(setup);
-                            const movePercent = getMovePercent(setup);
-                            const box = setup.box_details || {};
-                            const plan = setup.trade_plan || {};
+                    <div className="terminal-card overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                                        <th className="py-2.5 px-3">Symbol</th>
+                                        <th className="py-2.5 px-3">Setup</th>
+                                        <th className="py-2.5 px-3 text-right">Price / Move</th>
+                                        <th className="py-2.5 px-3 text-right">Conf</th>
+                                        <th className="py-2.5 px-3 text-right">Res / Sup</th>
+                                        <th className="py-2.5 px-3 text-right">Width / Score</th>
+                                        <th className="py-2.5 px-3">Entry Zone</th>
+                                        <th className="py-2.5 px-3 text-right">Stop Loss</th>
+                                        <th className="py-2.5 px-3 text-right">T1 / T2</th>
+                                        <th className="py-2.5 px-3 text-right">R:R</th>
+                                        <th className="py-2.5 px-3 text-right">Vol / RSI</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 tabular-nums">
+                                    {filteredSetups.map((setup, idx) => {
+                                        const bull = isBull(setup);
+                                        const price = getPrice(setup);
+                                        const volRatio = getVolRatio(setup);
+                                        const rsi = getRSI(setup);
+                                        const movePercent = getMovePercent(setup);
+                                        const box = setup.box_details || {};
+                                        const plan = setup.trade_plan || {};
 
-                            return (
-                                <div key={idx} className="terminal-card flex flex-col overflow-hidden">
-                                    {/* Top Bar */}
-                                    <div className={`px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${bull ? 'bg-emerald-50/70 text-emerald-700 border-emerald-100' : 'bg-rose-50/70 text-rose-700 border-rose-100'}`}>
-                                        <span className="flex items-center gap-1.5">
-                                            <Target className="w-3 h-3" />
-                                            {bull ? 'Confirmed Breakout' : 'Confirmed Breakdown'}
-                                            {setup.breakout_signals?.trendline_confirmed && (
-                                                <span className="bg-white/80 text-indigo-700 px-1.5 py-0.2 rounded border border-indigo-200 text-[9px] font-semibold">
-                                                    +Trendline
-                                                </span>
-                                            )}
-                                        </span>
-                                        <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${getConfidenceColor(setup.confidence)}`}>
-                                            {setup.confidence}% Conf
-                                        </span>
-                                    </div>
-
-                                    <div className="p-3.5 flex flex-col flex-1 gap-3">
-                                        {/* Symbol & Price */}
-                                        <div className="flex justify-between items-start">
-                                            <div>
-                                                <div className="flex items-center gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openChart(setup.symbol, 'NSE', timeframe)}
-                                                        className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight flex items-center gap-1 transition-colors"
-                                                        title="Open Interactive Chart"
-                                                    >
-                                                        {setup.symbol}
-                                                        <LineChart className="w-3.5 h-3.5 text-indigo-500" />
-                                                    </button>
-                                                    {bull
-                                                        ? <ArrowUpRight className="text-emerald-600 w-4 h-4" />
-                                                        : <ArrowDownRight className="text-rose-600 w-4 h-4" />
-                                                    }
-                                                </div>
-                                                <p className="text-[10px] font-medium text-gray-400">NSE · {timeframe.toUpperCase()}</p>
-                                            </div>
-                                            <div className="text-right tabular-nums">
-                                                <p className="text-base font-bold text-gray-900">₹{price !== null ? safe(price, 1) : '--'}</p>
-                                                <p className={`text-[11px] font-semibold ${bull ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                    {movePercent}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        {/* Box Metrics */}
-                                        <div className="bg-slate-900 text-white rounded-lg p-2.5 grid grid-cols-4 gap-2 text-center tabular-nums">
-                                            <div>
-                                                <p className="text-[9px] text-gray-400 uppercase">Res</p>
-                                                <p className="text-xs font-semibold text-emerald-400">₹{safe(box.resistance, 1)}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-[9px] text-gray-400 uppercase">Sup</p>
-                                                <p className="text-xs font-semibold text-rose-400">₹{safe(box.support, 1)}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-[9px] text-gray-400 uppercase">Width</p>
-                                                <p className="text-xs font-semibold text-indigo-300">{safe(box.width_percent, 1)}%</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-[9px] text-gray-400 uppercase">Score</p>
-                                                <p className="text-xs font-semibold text-gray-200">{box.quality_score ?? '--'}/10</p>
-                                            </div>
-                                        </div>
-
-                                        {/* Trade Plan */}
-                                        <div className="space-y-1 text-xs tabular-nums">
-                                            <div className="flex justify-between items-center bg-emerald-50/60 px-2.5 py-1.5 rounded-md border border-emerald-100">
-                                                <span className="text-[11px] font-medium text-emerald-700">Entry</span>
-                                                <span className="font-semibold text-emerald-900">{plan.entry_zone ?? '--'}</span>
-                                            </div>
-                                            <div className="flex justify-between items-center bg-rose-50/60 px-2.5 py-1.5 rounded-md border border-rose-100">
-                                                <span className="text-[11px] font-medium text-rose-700">Stop Loss</span>
-                                                <span className="font-semibold text-rose-900">₹{safe(plan.stop_loss, 1)} ({plan.stop_loss_percent ?? '--'})</span>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-1.5">
-                                                <div className="flex justify-between items-center bg-indigo-50/60 px-2.5 py-1.5 rounded-md border border-indigo-100">
-                                                    <span className="text-[10px] font-medium text-indigo-700">T1</span>
-                                                    <span className="font-semibold text-indigo-900">₹{safe(plan.target_1, 1)}</span>
-                                                </div>
-                                                <div className="flex justify-between items-center bg-violet-50/60 px-2.5 py-1.5 rounded-md border border-violet-100">
-                                                    <span className="text-[10px] font-medium text-violet-700">T2</span>
-                                                    <span className="font-semibold text-violet-900">₹{safe(plan.target_2, 1)}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Footer */}
-                                        <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500 tabular-nums mt-auto">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className={`w-1.5 h-1.5 rounded-full ${volRatio !== null && volRatio >= 1.5 ? 'bg-emerald-500' : 'bg-gray-300'}`}></span>
-                                                <span>Vol: <strong className="text-gray-800">{volRatio !== null ? `${safe(volRatio, 1)}x` : '--'}</strong></span>
-                                                <span className="text-gray-300">|</span>
-                                                <span>RSI: <strong className="text-gray-800">{rsi !== null ? safe(rsi, 0) : '--'}</strong></span>
-                                            </div>
-                                            <span className="font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
-                                                R:R {plan.risk_reward_1 ?? '--'}:1
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                        return (
+                                            <tr key={`${setup.symbol}-${idx}`} className="hover:bg-gray-50/80 transition-colors">
+                                                <td className="py-2 px-3">
+                                                    <div className="flex items-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openChart(setup.symbol, 'NSE', timeframe)}
+                                                            className="font-bold text-gray-900 hover:text-indigo-600 flex items-center gap-1 transition-colors"
+                                                            title="Open Interactive Chart"
+                                                        >
+                                                            {setup.symbol}
+                                                            <LineChart className="w-3.5 h-3.5 text-indigo-500" />
+                                                        </button>
+                                                        {bull
+                                                            ? <ArrowUpRight className="text-emerald-600 w-3.5 h-3.5" />
+                                                            : <ArrowDownRight className="text-rose-600 w-3.5 h-3.5" />
+                                                        }
+                                                    </div>
+                                                    <p className="text-[10px] text-gray-400">NSE · {timeframe.toUpperCase()}</p>
+                                                </td>
+                                                <td className="py-2 px-3">
+                                                    <div className="flex flex-wrap items-center gap-1">
+                                                        <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${bull ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                                                            {getSetupLabel(setup)}
+                                                        </span>
+                                                        {setup.breakout_signals?.trendline_confirmed && (
+                                                            <span className="bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200 text-[9px] font-semibold">
+                                                                +TL
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="font-bold text-gray-900">₹{price !== null ? safe(price, 1) : '--'}</div>
+                                                    <div className={`text-[10px] font-semibold ${bull ? 'text-emerald-600' : 'text-rose-600'}`}>{movePercent}</div>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${getConfidenceColor(setup.confidence)}`}>
+                                                        {setup.confidence}%
+                                                    </span>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="text-emerald-700 font-semibold">R: ₹{safe(box.resistance, 1)}</div>
+                                                    <div className="text-rose-600 text-[10px]">S: ₹{safe(box.support, 1)}</div>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="font-semibold text-indigo-700">{safe(box.width_percent, 1)}%</div>
+                                                    <div className="text-[10px] text-gray-400">{box.quality_score ?? '--'}/10</div>
+                                                </td>
+                                                <td className="py-2 px-3 font-medium text-emerald-800 whitespace-nowrap">
+                                                    {plan.entry_zone ?? '--'}
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="font-semibold text-rose-700">₹{safe(plan.stop_loss, 1)}</div>
+                                                    <div className="text-[10px] text-gray-400">{plan.stop_loss_percent ?? '--'}</div>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="font-semibold text-indigo-700">₹{safe(plan.target_1, 1)}</div>
+                                                    <div className="text-[10px] text-violet-700">₹{safe(plan.target_2, 1)}</div>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                                        {plan.risk_reward_1 ?? '--'}:1
+                                                    </span>
+                                                </td>
+                                                <td className="py-2 px-3 text-right">
+                                                    <div className="font-semibold text-gray-800">{volRatio !== null ? `${safe(volRatio, 1)}x` : '--'}</div>
+                                                    <div className="text-[10px] text-gray-500">RSI {rsi !== null ? safe(rsi, 0) : '--'}</div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {filteredSetups.length === 0 && (
+                                        <tr>
+                                            <td colSpan={11} className="py-10 text-center text-xs text-gray-400">
+                                                No setups match the selected filter.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </>
             )}

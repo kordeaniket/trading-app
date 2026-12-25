@@ -597,109 +597,109 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
     // ========== MULTI-TIMEFRAME CALIBRATED PARAMETERS ==========
     const timeframeConfig = {
         '5m': {
-            minCandles: 45,
+            minCandles: 35,
             lookback: 24,
             minTouches: 2,
-            minInside: 0.72,
-            widthRange: [0.5, 4.5],
-            touchZone: 0.006,
-            breakoutThreshold: 1.001,
-            confirmationThreshold: 1.002,
-            volumeMultiplier: 1.35,
-            nearBoundary: 0.006,
-            maxExtension: 1.02,
-            rsiBullish: [50, 76],
-            rsiBearish: [24, 50]
-        },
-        '15m': {
-            minCandles: 45,
-            lookback: 25,
-            minTouches: 2,
-            minInside: 0.74,
-            widthRange: [0.8, 6.0],
-            touchZone: 0.007,
-            breakoutThreshold: 1.0015,
-            confirmationThreshold: 1.003,
-            volumeMultiplier: 1.4,
-            nearBoundary: 0.008,
-            maxExtension: 1.025,
-            rsiBullish: [50, 76],
-            rsiBearish: [24, 50]
-        },
-        '30m': {
-            minCandles: 40,
-            lookback: 28,
-            minTouches: 2,
-            minInside: 0.75,
-            widthRange: [1.0, 7.5],
-            touchZone: 0.008,
-            breakoutThreshold: 1.002,
-            confirmationThreshold: 1.004,
-            volumeMultiplier: 1.45,
+            minInside: 0.65,
+            widthRange: [0.3, 6.0],
+            touchZone: 0.01,
+            breakoutThreshold: 1.0005,
+            confirmationThreshold: 1.001,
+            volumeMultiplier: 1.2,
             nearBoundary: 0.01,
             maxExtension: 1.03,
-            rsiBullish: [50, 76],
-            rsiBearish: [24, 50]
+            rsiBullish: [48, 78],
+            rsiBearish: [22, 52]
+        },
+        '15m': {
+            minCandles: 35,
+            lookback: 25,
+            minTouches: 2,
+            minInside: 0.68,
+            widthRange: [0.5, 8.0],
+            touchZone: 0.012,
+            breakoutThreshold: 1.001,
+            confirmationThreshold: 1.002,
+            volumeMultiplier: 1.25,
+            nearBoundary: 0.012,
+            maxExtension: 1.035,
+            rsiBullish: [48, 78],
+            rsiBearish: [22, 52]
+        },
+        '30m': {
+            minCandles: 35,
+            lookback: 28,
+            minTouches: 2,
+            minInside: 0.70,
+            widthRange: [0.8, 10.0],
+            touchZone: 0.012,
+            breakoutThreshold: 1.0015,
+            confirmationThreshold: 1.003,
+            volumeMultiplier: 1.3,
+            nearBoundary: 0.014,
+            maxExtension: 1.04,
+            rsiBullish: [48, 78],
+            rsiBearish: [22, 52]
         },
         '1h': {
-            minCandles: 40,
+            minCandles: 35,
             lookback: 30,
             minTouches: 2,
-            minInside: 0.75,
-            widthRange: [1.2, 9.0],
-            touchZone: 0.009,
-            breakoutThreshold: 1.0025,
-            confirmationThreshold: 1.005,
-            volumeMultiplier: 1.5,
-            nearBoundary: 0.012,
-            maxExtension: 1.03,
-            rsiBullish: [50, 76],
-            rsiBearish: [24, 50]
+            minInside: 0.70,
+            widthRange: [1.0, 12.0],
+            touchZone: 0.014,
+            breakoutThreshold: 1.002,
+            confirmationThreshold: 1.004,
+            volumeMultiplier: 1.35,
+            nearBoundary: 0.015,
+            maxExtension: 1.04,
+            rsiBullish: [48, 78],
+            rsiBearish: [22, 52]
         },
         '1d': {
-            minCandles: 50,
+            minCandles: 45,
             lookback: 35,
             minTouches: 2,
-            minInside: 0.78,
-            widthRange: [1.5, 12.0],
-            touchZone: 0.01,
-            breakoutThreshold: 1.003,
-            confirmationThreshold: 1.006,
-            volumeMultiplier: 1.6,
-            nearBoundary: 0.015,
-            maxExtension: 1.035,
+            minInside: 0.75,
+            widthRange: [1.5, 14.0],
+            touchZone: 0.015,
+            breakoutThreshold: 1.0025,
+            confirmationThreshold: 1.005,
+            volumeMultiplier: 1.4,
+            nearBoundary: 0.018,
+            maxExtension: 1.045,
             rsiBullish: [50, 78],
             rsiBearish: [22, 50]
         },
         '1wk': {
-            minCandles: 45,
-            lookback: 26,
+            minCandles: 35,
+            lookback: 24,
             minTouches: 2,
-            minInside: 0.78,
-            widthRange: [2.5, 18.0],
-            touchZone: 0.015,
-            breakoutThreshold: 1.004,
-            confirmationThreshold: 1.008,
-            volumeMultiplier: 1.5,
-            nearBoundary: 0.02,
-            maxExtension: 1.05,
-            rsiBullish: [50, 78],
-            rsiBearish: [22, 50]
-        },
-        '1mo': {
-            minCandles: 30,
-            lookback: 18,
-            minTouches: 2,
-            minInside: 0.75,
-            widthRange: [3.5, 25.0],
+            minInside: 0.72,
+            widthRange: [2.0, 22.0],
             touchZone: 0.02,
-            breakoutThreshold: 1.005,
-            confirmationThreshold: 1.01,
-            volumeMultiplier: 1.4,
+            breakoutThreshold: 1.003,
+            confirmationThreshold: 1.006,
+            volumeMultiplier: 1.3,
             nearBoundary: 0.025,
             maxExtension: 1.06,
             rsiBullish: [50, 80],
             rsiBearish: [20, 50]
+        },
+        '1mo': {
+            minCandles: 24,
+            lookback: 16,
+            minTouches: 2,
+            minInside: 0.70,
+            widthRange: [3.0, 35.0],
+            touchZone: 0.025,
+            breakoutThreshold: 1.004,
+            confirmationThreshold: 1.008,
+            volumeMultiplier: 1.25,
+            nearBoundary: 0.03,
+            maxExtension: 1.08,
+            rsiBullish: [50, 82],
+            rsiBearish: [18, 50]
         }
     };
 
@@ -769,11 +769,11 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
     const isBullCandle = last.close > last.open && bullCloseStrength >= 0.55;
     const isBearCandle = last.close < last.open && bearCloseStrength >= 0.55;
 
-    // ========== CONFIRMED BOX & TRENDLINE BREAKOUT DETECTION ==========
+    // ========== CONFIRMED BOX, RETEST & PREDICTION DETECTION ==========
     const tl = detectTrendlineBreakout(quotes, boxLookback);
     const prev2Candle = quotes[quotes.length - 3] || prevCandle;
 
-    // Fresh Confirmed Breakout (exact break candle OR immediate 1-candle follow-through)
+    // 1. Fresh Confirmed Breakout / Breakdown
     const isFreshBullBreak =
         prevCandle.close <= boxResistance * 1.003 ||
         (prevCandle.close > boxResistance && prev2Candle.close <= boxResistance * 1.003 && last.close > prevCandle.close);
@@ -784,7 +784,6 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
         isBullCandle &&
         (volumeRatio >= config.volumeMultiplier || (lastRSI >= 52 && lastRSI <= 80 && momentum.bullish));
 
-    // Fresh Confirmed Breakdown (exact break candle OR immediate 1-candle follow-through)
     const isFreshBearBreak =
         prevCandle.close >= boxSupport * 0.997 ||
         (prevCandle.close < boxSupport && prev2Candle.close >= boxSupport * 0.997 && last.close < prevCandle.close);
@@ -795,10 +794,60 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
         isBearCandle &&
         (volumeRatio >= config.volumeMultiplier || (lastRSI <= 48 && lastRSI >= 20 && momentum.bearish));
 
-    if (bullBreakout) {
+    // 2. Breakout Retest / Breakdown Retest (within last 2-6 bars, broke out, pulled back to zone, bouncing now)
+    const retestLookback = quotes.slice(-7, -1);
+    const hadRecentBullBreak = retestLookback.some(q => q.close > boxResistance * config.breakoutThreshold);
+    const bullRetestTouch =
+        last.low <= boxResistance * 1.008 &&
+        last.low >= boxResistance * 0.988;
+    const bullRetest =
+        !bullBreakout &&
+        hadRecentBullBreak &&
+        bullRetestTouch &&
+        last.close >= boxResistance * 0.998 &&
+        isBullCandle &&
+        lastRSI >= 50;
+
+    const hadRecentBearBreak = retestLookback.some(q => q.close < boxSupport * (2 - config.breakoutThreshold));
+    const bearRetestTouch =
+        last.high >= boxSupport * 0.992 &&
+        last.high <= boxSupport * 1.012;
+    const bearRetest =
+        !bearBreakout &&
+        hadRecentBearBreak &&
+        bearRetestTouch &&
+        last.close <= boxSupport * 1.002 &&
+        isBearCandle &&
+        lastRSI <= 50;
+
+    // 3. Pre-Breakout Coil Prediction (tight compression right at boundary)
+    const distanceToRes = (boxResistance - last.close) / boxResistance;
+    const distanceToSup = (last.close - boxSupport) / boxSupport;
+    const nearBullishCoil =
+        !bullBreakout &&
+        !bullRetest &&
+        distanceToRes >= 0 &&
+        distanceToRes <= config.nearBoundary &&
+        last.close > last.open &&
+        bullCloseStrength >= 0.50 &&
+        last.close >= lastSMAFast &&
+        lastRSI >= 52 && lastRSI <= 74;
+
+    const nearBearishCoil =
+        !bearBreakout &&
+        !bearRetest &&
+        distanceToSup >= 0 &&
+        distanceToSup <= config.nearBoundary &&
+        last.close < last.open &&
+        bearCloseStrength >= 0.50 &&
+        last.close <= lastSMAFast &&
+        lastRSI <= 48 && lastRSI >= 26;
+
+    if (bullBreakout || bullRetest || nearBullishCoil) {
+        const signalType = bullBreakout ? 'BREAKOUT' : bullRetest ? 'RETEST_BULL' : 'NEAR_RESISTANCE';
         let confidence = calculateIntradayConfidence({
-            isBreakout: true,
-            isNearBreakout: false,
+            isBreakout: bullBreakout || bullRetest,
+            isNearBreakout: nearBullishCoil,
             volumeRatio,
             rsi: lastRSI,
             rsiPrev: prevRSI,
@@ -821,10 +870,11 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             confidence = Math.min(98, confidence + 5);
         }
 
-        if (confidence >= 72) {
+        const minConf = bullBreakout ? 65 : bullRetest ? 66 : 68;
+        if (confidence >= minConf) {
             results.push(createIntradayResult(
                 'BULLISH',
-                'BREAKOUT',
+                signalType,
                 symbol,
                 last,
                 boxSupport,
@@ -848,10 +898,11 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
         }
     }
 
-    if (bearBreakout) {
+    if (bearBreakout || bearRetest || nearBearishCoil) {
+        const signalType = bearBreakout ? 'BREAKDOWN' : bearRetest ? 'RETEST_BEAR' : 'NEAR_SUPPORT';
         let confidence = calculateIntradayConfidence({
-            isBreakout: true,
-            isNearBreakout: false,
+            isBreakout: bearBreakout || bearRetest,
+            isNearBreakout: nearBearishCoil,
             volumeRatio,
             rsi: lastRSI,
             rsiPrev: prevRSI,
@@ -874,10 +925,11 @@ const detectBoxBreakout = (quotes, symbol = '', timeframe = '1d') => {
             confidence = Math.min(98, confidence + 5);
         }
 
-        if (confidence >= 72) {
+        const minConf = bearBreakout ? 65 : bearRetest ? 66 : 68;
+        if (confidence >= minConf) {
             results.push(createIntradayResult(
                 'BEARISH',
-                'BREAKDOWN',
+                signalType,
                 symbol,
                 last,
                 boxSupport,
@@ -1253,17 +1305,21 @@ function createIntradayResult(type, signalType, symbol, last, support, resistanc
         Math.max(resistance - boxWidth * 0.35, last.low - atr * 0.2) :
         Math.min(support + boxWidth * 0.35, last.high + atr * 0.2);
 
-    const formattedType = signalType === 'BREAKOUT' ? `BOX_BREAKOUT_BULLISH` :
-        signalType === 'BREAKDOWN' ? `BOX_BREAKDOWN_BEARISH` :
-            signalType === 'NEAR_RESISTANCE' ? `AT_RESISTANCE_BULLISH` :
-                `AT_SUPPORT_BEARISH`;
+    const formattedType = signalType === 'BREAKOUT' ? 'BOX_BREAKOUT_BULLISH' :
+        signalType === 'BREAKDOWN' ? 'BOX_BREAKDOWN_BEARISH' :
+            signalType === 'RETEST_BULL' ? 'BOX_RETEST_BULLISH' :
+                signalType === 'RETEST_BEAR' ? 'BOX_RETEST_BEARISH' :
+                    signalType === 'NEAR_RESISTANCE' ? 'AT_RESISTANCE_BULLISH' :
+                        'AT_SUPPORT_BEARISH';
 
     const actionText = signalType === 'BREAKOUT' ? 'Breaking Resistance' :
         signalType === 'BREAKDOWN' ? 'Breaking Support' :
-            signalType === 'NEAR_RESISTANCE' ? 'Testing Resistance' :
-                'Testing Support';
+            signalType === 'RETEST_BULL' ? 'Breakout Retest Bounce' :
+                signalType === 'RETEST_BEAR' ? 'Breakdown Retest Rejection' :
+                    signalType === 'NEAR_RESISTANCE' ? 'Pre-Breakout Coil (Res)' :
+                        'Pre-Breakdown Coil (Sup)';
 
-    const level = (signalType === 'NEAR_RESISTANCE' || signalType === 'BREAKOUT') ? resistance : support;
+    const level = (signalType === 'NEAR_RESISTANCE' || signalType === 'BREAKOUT' || signalType === 'RETEST_BULL') ? resistance : support;
 
     const rr1 = (Math.abs(target1 - currentPrice) / (Math.abs(currentPrice - stopLoss) || 1)).toFixed(2);
     const rr2 = (Math.abs(target2 - currentPrice) / (Math.abs(currentPrice - stopLoss) || 1)).toFixed(2);
@@ -2873,13 +2929,14 @@ app.get('/api/ending-diagonal', async (req, res) => {
 
 app.get('/api/scan-box', async (req, res) => {
     const timeframe = req.query.timeframe || '1d';
-    const limit = parseInt(req.query.limit) || 50;
+    const limit = parseInt(req.query.limit) || 80;
     const results = [];
-    const stocksToScan = NIFTY_STOCKS.slice(0, limit);
+    const uniqueStocks = Array.from(new Set(NIFTY_STOCKS));
+    const stocksToScan = uniqueStocks.slice(0, limit);
 
     const isIntraday = ['5m', '15m', '30m', '1h'].includes(timeframe);
-    const minCandles = timeframe === '1mo' ? 30 : isIntraday ? 40 : 45;
-    const batchSize = ['5m', '15m', '30m'].includes(timeframe) ? 5 : 10;
+    const minCandles = timeframe === '1mo' ? 24 : isIntraday ? 35 : 40;
+    const batchSize = ['5m', '15m', '30m'].includes(timeframe) ? 6 : 10;
 
     for (let i = 0; i < stocksToScan.length; i += batchSize) {
         const batch = stocksToScan.slice(i, i + batchSize);
