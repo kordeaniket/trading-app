@@ -15,6 +15,7 @@ import CupHandleScanner from './pages/CupHandleScanner';
 import TradingPsychology from './pages/TradingPsychology';
 import Login from './pages/Login';
 import Academy from './pages/Academy';
+import OptionsMomentumScanner from './pages/OptionsMomentumScanner';
 import { StockChartPage } from './components/StockChartPreview/StockChartPage';
 import { ChartPreviewProvider } from './context/ChartPreviewContext';
 
@@ -45,6 +46,9 @@ const Sidebar = ({ onLogout }) => {
                     <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1 px-2">Market Scanners</p>
                     <Link to="/charts" className={getLinkClass('/charts')}>
                         <LineChart className="w-4 h-4 shrink-0" /> <span>Chart Terminal</span>
+                    </Link>
+                    <Link to="/options-momentum" className={getLinkClass('/options-momentum')}>
+                        <Zap className="w-4 h-4 shrink-0" /> <span>Options Momentum</span>
                     </Link>
                     <Link to="/indices" className={getLinkClass('/indices')}>
                         <BarChart2 className="w-4 h-4 shrink-0" /> <span>Indices Trend</span>
@@ -126,6 +130,7 @@ const MobileNav = ({ onLogout }) => {
 
     const allItems = [
         { path: '/charts', icon: LineChart, label: 'Chart Terminal', color: 'bg-sky-50 text-sky-600' },
+        { path: '/options-momentum', icon: Zap, label: 'Options Momentum', color: 'bg-indigo-50 text-indigo-600' },
         { path: '/box-scanner', icon: BoxSelect, label: 'Box Sniper', color: 'bg-indigo-50 text-indigo-600' },
         { path: '/cup-handle', icon: Activity, label: 'Cup Breakout', color: 'bg-fuchsia-50 text-fuchsia-600' },
         { path: '/indices', icon: BarChart2, label: 'Indices Trend', color: 'bg-amber-50 text-amber-600' },
@@ -249,6 +254,7 @@ function App() {
                             <Routes>
                                 <Route path="/" element={<BoxScanner />} />
                                 <Route path="/charts" element={<StockChartPage />} />
+                                <Route path="/options-momentum" element={<OptionsMomentumScanner />} />
                                 <Route path="/box-scanner" element={<BoxScanner />} />
                                 <Route path="/cup-handle" element={<CupHandleScanner />} />
                                 <Route path="/indices" element={<IndicesScanner />} />

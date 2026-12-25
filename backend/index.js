@@ -1,8 +1,13 @@
+import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
+import { WebSocketServer } from 'ws';
 import { searchMarketStocks, getMarketChartData } from './marketDataService.js';
 import { detectCupAndHandle, analyzeBenchmarkRegime } from './cupHandleEngine.js';
 import { runUniverseBacktest } from './cupHandleBacktester.js';
+import { evaluateOptionMomentum } from './optionMomentumEngine.js';
+import { NSE_FNO_UNIVERSE, getActiveBrokerProvider, fetchStockMomentumBundle } from './nseOptionsProvider.js';
+import { runOptionMomentumBacktest } from './optionMomentumBacktester.js';
 
 const app = express();
 app.use(cors());
@@ -2980,5 +2985,230 @@ app.post('/api/backtest-cup-handle', async (req, res) => {
     }
 });
 
+// ==================== VOLUME-BASED MOMENTUM OPTION SCANNER ====================
+
+async function runOptionsMomentumScan({ timeframe = '5m', limit = 25, capital = 100000, riskPct = 1.0 }) {
+    const providerInfo = getActiveBrokerProvider();
+    const is3mUnsupported = timeframe === '3m' && providerInfo.isSimulatedDerivatives;
+    if (is3mUnsupported) {
+        return {
+            status: 'unavailable',
+            timeframe,
+            provider: providerInfo,
+            unavailableReason: '3-minute intraday candles require an authorized live broker feed (FYERS / Upstox / Angel One). Use 1m, 5m, or 15m in fallback mode.',
+            timestamp: new Date().toISOString(),
+            signals: [],
+            chains: {},
+            alerts: []
+        };
+    }
+
+    const targets = NSE_FNO_UNIVERSE.slice(0, Math.min(NSE_FNO_UNIVERSE.length, Number(limit) || 25));
+    const signals = [];
+    const chains = {};
+    const alerts = [];
+    const batchSize = 5;
+
+    for (let i = 0; i < targets.length; i += batchSize) {
+        const batch = targets.slice(i, i + batchSize);
+        await Promise.all(batch.map(async (meta) => {
+            try {
+                const bundle = await fetchStockMomentumBundle(meta, timeframe);
+                if (!bundle) return;
+
+                chains[meta.symbol] = {
+                    futures: bundle.futuresData,
+                    optionChain: bundle.optionChain
+                };
+
+                const sig = evaluateOptionMomentum(meta.symbol, bundle.candles, bundle.futuresData, bundle.optionChain, {
+                    tradingCapital: Number(capital) || 100000,
+                    riskPerTradePct: Number(riskPct) || 1.0
+                });
+
+                if (sig) {
+                    signals.push(sig);
+                    if (sig.alertsTriggered.length > 0 && sig.momentumScore >= 70) {
+                        alerts.push({
+                            id: `${sig.symbol}-${sig.direction}-${Date.now()}`,
+                            symbol: sig.symbol,
+                            direction: sig.direction,
+                            score: sig.momentumScore,
+                            rvol: sig.indicators.rvol,
+                            messages: sig.alertsTriggered,
+                            timestamp: sig.timestamp
+                        });
+                    }
+                }
+            } catch {
+                // Skip individual stock fetch errors
+            }
+        }));
+    }
+
+    signals.sort((a, b) => b.momentumScore - a.momentumScore);
+    return {
+        status: 'success',
+        timeframe,
+        provider: providerInfo,
+        timestamp: new Date().toISOString(),
+        scannedCount: targets.length,
+        signals,
+        chains,
+        alerts
+    };
+}
+
+app.get('/api/options-momentum/scan', async (req, res) => {
+    try {
+        const result = await runOptionsMomentumScan({
+            timeframe: req.query.timeframe || '5m',
+            limit: req.query.limit || 25,
+            capital: req.query.capital || 100000,
+            riskPct: req.query.riskPct || 1.0
+        });
+        res.json(result);
+    } catch (err) {
+        console.error('Options Momentum Scan Error:', err);
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+app.get('/api/options-momentum/chain', async (req, res) => {
+    try {
+        const sym = String(req.query.symbol || 'NIFTY').toUpperCase();
+        const timeframe = req.query.timeframe || '5m';
+        const meta = NSE_FNO_UNIVERSE.find(s => s.symbol === sym) || {
+            symbol: sym,
+            yahoo: `${sym}.NS`,
+            lotSize: 100,
+            strikeStep: 50,
+            isIndex: false
+        };
+        const bundle = await fetchStockMomentumBundle(meta, timeframe);
+        if (!bundle) {
+            return res.status(404).json({ status: 'error', message: `No data found for ${sym}` });
+        }
+        res.json({
+            status: 'success',
+            provider: getActiveBrokerProvider(),
+            symbol: meta.symbol,
+            futures: bundle.futuresData,
+            optionChain: bundle.optionChain
+        });
+    } catch (err) {
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+app.post('/api/options-momentum/backtest', async (req, res) => {
+    try {
+        const {
+            timeframe = '5m',
+            limit = 8,
+            minScore = 70,
+            initialCapital = 100000,
+            riskPerTradePct = 1.0
+        } = req.body || {};
+
+        const cleanTf = ['1m', '5m', '15m'].includes(timeframe) ? timeframe : '5m';
+        const targets = NSE_FNO_UNIVERSE.slice(0, Math.min(15, Number(limit) || 8));
+        const bundles = [];
+
+        for (let i = 0; i < targets.length; i += 4) {
+            const batch = targets.slice(i, i + 4);
+            await Promise.all(batch.map(async (meta) => {
+                try {
+                    const b = await fetchStockMomentumBundle(meta, cleanTf);
+                    if (b) bundles.push(b);
+                } catch {
+                    // Ignore
+                }
+            }));
+        }
+
+        const report = runOptionMomentumBacktest(bundles, {
+            timeframe: cleanTf,
+            minScore: Number(minScore) || 70,
+            initialCapital: Number(initialCapital) || 100000,
+            riskPerTradePct: Number(riskPerTradePct) || 1.0
+        });
+
+        res.json({
+            status: 'success',
+            timeframe: cleanTf,
+            provider: getActiveBrokerProvider(),
+            symbolsTested: bundles.length,
+            ...report
+        });
+    } catch (err) {
+        console.error('Options Backtest Error:', err);
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
+app.post('/api/options-momentum/alerts/telegram', async (req, res) => {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_CHAT_ID;
+    const { message } = req.body || {};
+    if (!token || !chatId) {
+        return res.status(400).json({
+            status: 'error',
+            message: 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID environment variables on the backend to enable Telegram alerts.'
+        });
+    }
+    try {
+        const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text: message || 'NSE Options Momentum Alert' })
+        });
+        const data = await resp.json();
+        res.json({ status: data.ok ? 'success' : 'error', data });
+    } catch (err) {
+        res.status(500).json({ status: 'error', message: err.message });
+    }
+});
+
 const PORT = process.env.PORT || 8000;
-app.listen(PORT, () => console.log(`🚀 Enhanced PAPA Scanner Live on http://localhost:${PORT}`));
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws/options-momentum' });
+
+wss.on('connection', (ws) => {
+    let activeTimeframe = '5m';
+    ws.send(JSON.stringify({
+        type: 'CONNECTED',
+        provider: getActiveBrokerProvider(),
+        timestamp: new Date().toISOString()
+    }));
+
+    const pushScan = async () => {
+        if (ws.readyState !== 1) return;
+        try {
+            const payload = await runOptionsMomentumScan({ timeframe: activeTimeframe, limit: 12 });
+            if (ws.readyState === 1) {
+                ws.send(JSON.stringify({ type: 'SCAN_UPDATE', ...payload }));
+            }
+        } catch {
+            // Ignore transient stream error
+        }
+    };
+
+    const interval = setInterval(pushScan, 30000);
+    ws.on('message', (raw) => {
+        try {
+            const msg = JSON.parse(String(raw));
+            if (msg.type === 'SET_TIMEFRAME' && msg.timeframe) {
+                activeTimeframe = msg.timeframe;
+                pushScan();
+            } else if (msg.type === 'PING') {
+                ws.send(JSON.stringify({ type: 'PONG', timestamp: new Date().toISOString() }));
+            }
+        } catch {
+            // Ignore malformed client message
+        }
+    });
+    ws.on('close', () => clearInterval(interval));
+});
+
+server.listen(PORT, () => console.log(`🚀 Enhanced PAPA & Options Momentum Server Live on http://localhost:${PORT}`));
