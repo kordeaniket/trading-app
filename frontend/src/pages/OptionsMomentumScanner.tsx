@@ -30,7 +30,7 @@ export default function OptionsMomentumScanner() {
   const wsRef = useRef<WebSocket | null>(null);
 
   const [tab, setTab] = useState<'scanner' | 'chain' | 'alerts' | 'journal' | 'backtest'>('scanner');
-  const [filterDir, setFilterDir] = useState<'ALL' | 'CE' | 'PE' | 'RVOL2'>('ALL');
+  const [filterDir, setFilterDir] = useState<'ALL' | 'ACTIONABLE' | 'CE' | 'PE' | 'RVOL2'>('ALL');
   const [timeframe, setTimeframe] = useState<'1m' | '3m' | '5m' | '15m'>('5m');
 
   const [risk, setRisk] = useState<RiskConfig>({
@@ -45,6 +45,7 @@ export default function OptionsMomentumScanner() {
   const [providerInfo, setProviderInfo] = useState<{ name: string; isSimulatedDerivatives: boolean } | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>('--');
   const [unavailableMsg, setUnavailableMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [signals, setSignals] = useState<MomentumSignal[]>([]);
@@ -83,6 +84,7 @@ export default function OptionsMomentumScanner() {
   const fetchScan = async () => {
     setLoading(true);
     setUnavailableMsg(null);
+    setErrorMsg(null);
     try {
       const res = await axios.get(`${API_BASE}/api/options-momentum/scan`, {
         params: {
@@ -104,8 +106,10 @@ export default function OptionsMomentumScanner() {
       }
       setProviderInfo(res.data.provider || null);
       setLastUpdated(new Date().toLocaleTimeString());
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Options Momentum scan error:', err);
+      const msg = err instanceof Error ? err.message : 'Failed to fetch Options Momentum scan.';
+      setErrorMsg(`${msg}. Ensure backend is running/restarted on ${API_BASE}.`);
     } finally {
       setLoading(false);
     }
@@ -154,6 +158,7 @@ export default function OptionsMomentumScanner() {
 
   const filteredSignals = useMemo(() => {
     return signals.filter((s) => {
+      if (filterDir === 'ACTIONABLE') return s.momentumScore >= 70;
       if (filterDir === 'CE') return s.direction === 'CE';
       if (filterDir === 'PE') return s.direction === 'PE';
       if (filterDir === 'RVOL2') return s.indicators.rvol >= 2.0;
@@ -365,6 +370,13 @@ export default function OptionsMomentumScanner() {
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="bg-rose-50 text-rose-700 px-3.5 py-2.5 rounded-lg mb-3 border border-rose-200 text-xs font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {unavailableMsg && (
         <div className="bg-amber-50 text-amber-800 px-3.5 py-2.5 rounded-lg mb-3 border border-amber-200 text-xs font-medium flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -375,11 +387,12 @@ export default function OptionsMomentumScanner() {
       {/* TAB 1: MOMENTUM SCANNER */}
       {tab === 'scanner' && (
         <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'ALL', label: 'All Signals' },
-              { id: 'CE', label: 'CE Buying (Bullish)' },
-              { id: 'PE', label: 'PE Buying (Bearish)' },
+              { id: 'ALL', label: `All Scanned (${signals.length})` },
+              { id: 'ACTIONABLE', label: `Actionable 70+ (${signals.filter(s => s.momentumScore >= 70).length})` },
+              { id: 'CE', label: 'CE Bias (Bullish)' },
+              { id: 'PE', label: 'PE Bias (Bearish)' },
               { id: 'RVOL2', label: 'RVOL ≥ 2.0x Breakouts' }
             ].map((f) => (
               <button

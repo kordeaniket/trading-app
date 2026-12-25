@@ -368,14 +368,12 @@ export function evaluateOptionMomentum(symbol, candles, futuresData, optionChain
     const bullBreakout = curr.close > prev.high || curr.close > recentHigh;
     const bearBreakdown = curr.close < prev.low || curr.close < recentLow;
 
-    // Determine primary directional bias
-    const isBullishBias = curr.close >= vwap && (ema9 ?? 0) >= (ema20 ?? 0);
-    const isBearishBias = curr.close < vwap && (ema9 ?? 0) < (ema20 ?? 0);
-
-    let direction = null;
-    if (isBullishBias && rsi >= 50) direction = 'CE';
-    else if (isBearishBias && rsi <= 50) direction = 'PE';
-    else return null;
+    // Determine primary directional bias (always score every stock so scanner table shows full market radar)
+    let bullVotes = 0;
+    if (curr.close >= vwap) bullVotes++;
+    if ((ema9 ?? 0) >= (ema20 ?? 0)) bullVotes++;
+    if (rsi >= 50) bullVotes++;
+    const direction = bullVotes >= 2 ? 'CE' : 'PE';
 
     const isCE = direction === 'CE';
 
