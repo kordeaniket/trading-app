@@ -273,11 +273,70 @@ test('Detects 8-Year High Cup & Handle (Weekly Cup + Daily Handle Bullish Accumu
     assert.ok(weekly.length >= 60);
     assert.ok(calcRVOL(daily.map(d => d.volume), daily.length - 2, 20) > 1.5);
 
-    const res = detectCupAndHandle(daily, [], { timeframe: '8y' });
+    const res = detectCupAndHandle(daily, [], { timeframe: '8y', locationMode: 'high' });
     assert.equal(res.stage, 'Confirmed Breakout');
     assert.equal(res.patternCompletionPct, 100);
     assert.equal(res.handle.volumeTrend, 'BULLISH_ACCUMULATION');
     assert.ok(res.handle.bullishBearishRatio > 1.5, `Expected B/S vol ratio > 1.5, got ${res.handle.bullishBearishRatio}`);
     assert.ok(res.qualityScore >= 70, `Expected score >= 70, got ${res.qualityScore}`);
     assert.ok(res.eightYearHigh >= 104.5);
+
+    // Bottom-on-Support mode rejects a cup forming at 8-year resistance
+    const rejectedHigh = detectCupAndHandle(daily, [], { timeframe: '8y', locationMode: 'bottom' });
+    assert.equal(rejectedHigh.status, 'No Pattern');
+});
+
+test('Detects Bottom-on-Support Cup & Handle (excludes resistance tops, rewards multi-year support base)', () => {
+    const daily = [];
+    let epoch = 1609459200;
+    const pushDay = (open, high, low, close, volume) => {
+        let d = new Date(epoch * 1000);
+        while (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
+            epoch += 86400;
+            d = new Date(epoch * 1000);
+        }
+        daily.push({ time: epoch, open, high, low, close, volume });
+        epoch += 86400;
+    };
+
+    // 1. Historical peak at 220, then multi-year decline to support base around 76-100
+    for (let i = 0; i < 60; i++) {
+        const c = 220 - (120 * i) / 59;
+        pushDay(c * 1.005, c * 1.01, c * 0.99, c, 260000);
+    }
+    // 2. Consolidation around 80-100 for 140 bars
+    for (let i = 0; i < 140; i++) {
+        const c = 88 + Math.sin(i * 0.15) * 6;
+        pushDay(c * 0.995, c * 1.008, c * 0.99, c, 250000);
+    }
+    // 3. Weekly U-shaped cup on bottom support: 100 -> 78 -> 100 over 125 bars
+    for (let i = 0; i < 125; i++) {
+        const x = (2 * i) / 124 - 1;
+        const c = 78 + 22 * (x * x);
+        pushDay(c * 0.995, c * 1.008, c * 0.992, c, 280000);
+    }
+    // 4. Daily handle with bullish accumulation
+    const handleBars = [
+        { o: 99.5, h: 100.2, l: 98.5, c: 98.6, v: 260000 },
+        { o: 98.6, h: 98.8, l: 96.8, c: 97.0, v: 200000 },
+        { o: 97.0, h: 97.2, l: 95.5, c: 95.8, v: 170000 },
+        { o: 95.8, h: 96.5, l: 95.2, c: 96.3, v: 320000 },
+        { o: 96.3, h: 97.6, l: 96.0, c: 97.4, v: 380000 },
+        { o: 97.4, h: 97.8, l: 96.9, c: 97.0, v: 160000 },
+        { o: 97.0, h: 98.4, l: 96.9, c: 98.2, v: 420000 },
+        { o: 98.2, h: 99.3, l: 98.0, c: 99.1, v: 470000 },
+        { o: 99.1, h: 99.9, l: 98.9, c: 99.7, v: 520000 },
+        { o: 99.7, h: 100.3, l: 99.4, c: 100.1, v: 560000 }
+    ];
+    for (const b of handleBars) pushDay(b.o, b.h, b.l, b.c, b.v);
+
+    // 5. Confirmed Breakout + provisional bar
+    pushDay(100.2, 105.0, 100.0, 104.5, 950000);
+    pushDay(104.5, 105.5, 103.8, 105.0, 400000);
+
+    const res = detectCupAndHandle(daily, [], { timeframe: '8y', locationMode: 'bottom' });
+    assert.equal(res.locationMode, 'bottom');
+    assert.equal(res.stage, 'Confirmed Breakout');
+    assert.ok(res.rangePositionPct <= 45, `Expected bottom range position <= 45%, got ${res.rangePositionPct}%`);
+    assert.ok(res.qualityScore >= 70, `Expected score >= 70, got ${res.qualityScore}`);
 });

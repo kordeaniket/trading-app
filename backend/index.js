@@ -3100,6 +3100,7 @@ app.get('/api/scan-cup-handle', async (req, res) => {
     try {
         const rawTf = String(req.query.timeframe || '8y');
         const timeframe = ['8y', '1mo', '1wk'].includes(rawTf) ? rawTf : '8y';
+        const locationMode = req.query.locationMode === 'high' ? 'high' : 'bottom';
         const dataTf = timeframe === '8y' ? '1d' : timeframe;
         const dataOpts = timeframe === '8y' ? { rangeOverride: '10y' } : {};
         const market = req.query.market || 'NSE';
@@ -3126,6 +3127,7 @@ app.get('/api/scan-cup-handle', async (req, res) => {
 
                     const evalResult = detectCupAndHandle(chart.candles, benchmarkCandles, {
                         timeframe,
+                        locationMode,
                         defaultCapital: capital,
                         defaultRiskPct: riskPct
                     });

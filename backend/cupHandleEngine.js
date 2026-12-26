@@ -6,20 +6,20 @@
 export const DEFAULT_CUP_HANDLE_CONFIG = {
     // Data & duration
     minDailyCandles: 220,
-    minWeeklyCandles: 416,       // 8+ years of weekly candles
-    minMonthlyCandles: 96,       // 8+ years of monthly candles
+    minWeeklyCandles: 80,        // ~1.5+ years of weekly candles (up to 10y)
+    minMonthlyCandles: 36,       // 3+ years of monthly candles (up to 30+ yrs)
     cupMinLenDaily: 35,
     cupMaxLenDaily: 130,
-    cupMinLenWeekly: 400,        // ~7.7–30+ years on Weekly
-    cupMaxLenWeekly: 1600,
-    cupMinLenMonthly: 96,        // 8 years to 35 years on Monthly
-    cupMaxLenMonthly: 420,
+    cupMinLenWeekly: 24,         // ~6 months to 8+ years on Weekly
+    cupMaxLenWeekly: 420,
+    cupMinLenMonthly: 14,        // ~1.2 years to 20+ years on Monthly
+    cupMaxLenMonthly: 240,
     handleMinLen: 5,
     handleMaxLen: 25,
-    handleMinLenMonthly: 3,
-    handleMaxLenMonthly: 24,
-    handleMinLenWeekly: 6,
-    handleMaxLenWeekly: 52,
+    handleMinLenMonthly: 2,
+    handleMaxLenMonthly: 18,
+    handleMinLenWeekly: 4,
+    handleMaxLenWeekly: 35,
     preferLargeHandleVolume: true,
 
     // Prior uptrend
@@ -560,16 +560,25 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
     const currentCandle = dailyCandles[dLastIdx];
     const currentClose = dCloses[dLastIdx];
 
-    // 8-Year High calculation
+    // 8-Year High & 8-Year Low calculation
+    const locationMode = cfg.locationMode === 'high' ? 'high' : 'bottom';
     let eightYearHigh = -Infinity;
     let eightYearHighIdx = 0;
+    let eightYearLow = Infinity;
+    let eightYearLowIdx = 0;
     for (let i = 0; i < dailyCandles.length; i++) {
         if (dHighs[i] > eightYearHigh) {
             eightYearHigh = dHighs[i];
             eightYearHighIdx = i;
         }
+        if (dLows[i] < eightYearLow) {
+            eightYearLow = dLows[i];
+            eightYearLowIdx = i;
+        }
     }
     const eightYearHighDate = new Date(dailyCandles[eightYearHighIdx].time * 1000).toISOString().slice(0, 10);
+    const eightYearLowDate = new Date(dailyCandles[eightYearLowIdx].time * 1000).toISOString().slice(0, 10);
+    const eightYearSpan = Math.max(0.01, eightYearHigh - eightYearLow);
 
     // Daily Indicators
     const ema9Arr = calcEMAArray(dCloses, 9);
@@ -623,9 +632,16 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
         const R = wHighs[iR_w];
         const iR_d = weekly[iR_w].endDailyIdx;
 
-        // Right rim must be reasonably close to 8-year high (within 18% to catch developing & strict 5-10% setups)
         const rightRimDist8Y = ((eightYearHigh - R) / eightYearHigh) * 100;
-        if (rightRimDist8Y > 18) continue;
+        const rangePositionPct = ((R - eightYearLow) / eightYearSpan) * 100;
+
+        if (locationMode === 'high') {
+            // High/Resistance mode: right rim near 8-year high
+            if (rightRimDist8Y > 18) continue;
+        } else {
+            // Bottom-on-Support mode: exclude cups forming at 8-year resistance/highs
+            if (rightRimDist8Y < 10 || rangePositionPct > 65) continue;
+        }
 
         for (let cupWeeks = minCupWeeks; cupWeeks <= maxCupWeeks; cupWeeks += cupWeekStep) {
             const iL_w = iR_w - cupWeeks;
@@ -649,6 +665,17 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
 
             const cupDepthPct = ((L - B) / L) * 100;
             if (cupDepthPct < 10 || cupDepthPct > 45) continue;
+
+            // In Bottom-on-Support mode, cup bottom B should rest on/near multi-year support (8Y low or prior major swing low)
+            const priorWeeklyLows = iL_w > 4 ? wLows.slice(0, iL_w) : [];
+            const priorSupport = priorWeeklyLows.length > 0 ? Math.min(...priorWeeklyLows) : eightYearLow;
+            const supportAnchor = Math.max(eightYearLow, priorSupport);
+            const supportDistPct = supportAnchor > 0 ? (Math.abs(B - supportAnchor) / supportAnchor) * 100 : 0;
+            const bottomDist8YLowPct = eightYearLow > 0 ? ((B - eightYearLow) / eightYearLow) * 100 : 0;
+
+            if (locationMode === 'bottom' && bottomDist8YLowPct > 28 && supportDistPct > 18) {
+                continue;
+            }
 
             const leftDurW = iB_w - iL_w;
             const rightDurW = iR_w - iB_w;
@@ -699,8 +726,12 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
                 }
             }
 
+            const locationPrelim = locationMode === 'high'
+                ? (18 - Math.min(18, rightRimDist8Y)) * 1.5
+                : (30 - Math.min(30, bottomDist8YLowPct)) * 0.9 + (65 - Math.min(65, rangePositionPct)) * 0.3;
+
             const prelimScore =
-                (18 - Math.min(18, rightRimDist8Y)) * 1.5 +
+                locationPrelim +
                 (12 - Math.min(12, rimDiffPct)) * 1.5 +
                 durationBalance * 15 +
                 (handleLen >= 5 && handleLen <= 20 ? 22 : handleLen > 0 ? 12 : 0) +
@@ -723,6 +754,10 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
                     rimDiffPct,
                     rightRimRecoveryPct,
                     rightRimDist8Y,
+                    rangePositionPct,
+                    supportAnchor,
+                    supportDistPct,
+                    bottomDist8YLowPct,
                     handleLen,
                     postBreakAge,
                     handleHigh,
@@ -764,14 +799,30 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
     const c = bestCandidate;
     const rejectionReasons = [];
 
-    // 1. 8-Year High Proximity (15 pts)
+    // 1. Bottom-on-Support / Location Score (15 pts)
     let highProxScore = 0;
-    if (c.rightRimDist8Y <= 5) highProxScore = 15;
-    else if (c.rightRimDist8Y <= 10) highProxScore = 11;
-    else if (c.rightRimDist8Y <= 15) highProxScore = 6;
-    else {
-        highProxScore = 2;
-        rejectionReasons.push(`Right rim is ${c.rightRimDist8Y.toFixed(1)}% below 8-year high (>10% target).`);
+    if (locationMode === 'high') {
+        if (c.rightRimDist8Y <= 5) highProxScore = 15;
+        else if (c.rightRimDist8Y <= 10) highProxScore = 11;
+        else if (c.rightRimDist8Y <= 15) highProxScore = 6;
+        else {
+            highProxScore = 2;
+            rejectionReasons.push(`Right rim is ${c.rightRimDist8Y.toFixed(1)}% below 8-year high (>10% target).`);
+        }
+    } else {
+        // Reward cups building on multi-year bottom support, away from 8-year resistance
+        if (c.bottomDist8YLowPct <= 10 || c.supportDistPct <= 5) highProxScore += 8;
+        else if (c.bottomDist8YLowPct <= 20 || c.supportDistPct <= 12) highProxScore += 5;
+        else {
+            highProxScore += 2;
+            rejectionReasons.push(`Cup bottom is ${c.bottomDist8YLowPct.toFixed(1)}% above 8Y low (not on major support).`);
+        }
+
+        if (c.rangePositionPct <= 45 && c.rightRimDist8Y >= 15) highProxScore += 7;
+        else if (c.rangePositionPct <= 60 && c.rightRimDist8Y >= 10) highProxScore += 4;
+        else {
+            rejectionReasons.push(`Pattern is near upper resistance (${c.rangePositionPct.toFixed(0)}% of 8Y range).`);
+        }
     }
 
     // 2. Cup Shape & Depth (20 pts)
@@ -1010,6 +1061,13 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
         patternCompletionPct,
         eightYearHigh: Number(eightYearHigh.toFixed(2)),
         eightYearHighDate,
+        eightYearLow: Number(eightYearLow.toFixed(2)),
+        eightYearLowDate,
+        locationMode,
+        rangePositionPct: Number(c.rangePositionPct.toFixed(1)),
+        supportLevel: Number(c.supportAnchor.toFixed(2)),
+        supportDistPct: Number(c.supportDistPct.toFixed(1)),
+        bottomDist8YLowPct: Number(c.bottomDist8YLowPct.toFixed(1)),
         distFrom8YrHighPct: Number(c.rightRimDist8Y.toFixed(2)),
         distanceFromBreakoutPct,
         vwapNote: 'EOD Daily (Intraday VWAP requires live feed)',
@@ -1017,7 +1075,14 @@ export function detect8YearCupAndHandle(rawDailyCandles, benchmarkDailyCandles =
         lastCompletedDate: new Date(currentCandle.time * 1000).toISOString().slice(0, 10),
         provisionalDate: provisionalCandle ? new Date(provisionalCandle.time * 1000).toISOString().slice(0, 10) : null,
         scoreBreakdown: [
-            { component: '8-Year High Proximity', score: highProxScore, max: 15, detail: `${c.rightRimDist8Y.toFixed(1)}% below 8Y high` },
+            {
+                component: locationMode === 'high' ? '8-Year High Proximity' : 'Bottom Support Base',
+                score: highProxScore,
+                max: 15,
+                detail: locationMode === 'high'
+                    ? `${c.rightRimDist8Y.toFixed(1)}% below 8Y high`
+                    : `${c.bottomDist8YLowPct.toFixed(1)}% from 8Y low · ${c.rangePositionPct.toFixed(0)}% of 8Y range`
+            },
             { component: 'Cup Shape & Depth', score: cupShapeDepthScore, max: 20, detail: `${c.cupDepthPct.toFixed(1)}% depth, R²=${regression.r2}, ${above200DMA ? '>200DMA' : '<200DMA'}` },
             { component: 'Cup Duration & Symmetry', score: durationSymScore, max: 10, detail: `${c.cupWeeks}w (${c.cupType}), rim diff ${c.rimDiffPct.toFixed(1)}%` },
             { component: 'Handle Quality', score: handleQualityScore, max: 15, detail: c.handleLen > 0 ? `${c.handleLen}d, retrace ${handleRetracePct.toFixed(1)}%, pos ${handlePosition.toFixed(2)}` : 'No handle yet' },
@@ -1179,7 +1244,11 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
     const cupMaxLen = isMonthly ? cfg.cupMaxLenMonthly : isWeekly ? cfg.cupMaxLenWeekly : cfg.cupMaxLenDaily;
     const handleMinLen = isMonthly ? cfg.handleMinLenMonthly : isWeekly ? cfg.handleMinLenWeekly : cfg.handleMinLen;
     const handleMaxLen = isMonthly ? cfg.handleMaxLenMonthly : isWeekly ? cfg.handleMaxLenWeekly : cfg.handleMaxLen;
-    const cupStep = isMonthly ? 2 : isWeekly ? 8 : 3;
+    const cupStep = isMonthly ? 1 : isWeekly ? 4 : 3;
+    const locationMode = cfg.locationMode === 'bottom' ? 'bottom' : cfg.locationMode === 'high' ? 'high' : 'all';
+    const lookbackHigh = Math.max(...highs);
+    const lookbackLow = Math.min(...lows);
+    const lookbackSpan = Math.max(0.01, lookbackHigh - lookbackLow);
 
     let bestCandidate = null;
 
@@ -1192,26 +1261,31 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
 
         for (let postBreakAge = 0; postBreakAge <= (handleLen > 0 ? maxBreakoutAge : 0); postBreakAge++) {
             const iR = lastIdx - handleLen - postBreakAge;
-            if (iR < cupMinLen + 6) continue;
+            if (iR < cupMinLen + 4) continue;
 
             // Find local right rim peak around iR
             const R = highs[iR];
+            const rightRimDistHigh = ((lookbackHigh - R) / lookbackHigh) * 100;
+            const rangePosPct = ((R - lookbackLow) / lookbackSpan) * 100;
+            if (locationMode === 'bottom' && (rightRimDistHigh < 8 || rangePosPct > 68)) continue;
+            if (locationMode === 'high' && rightRimDistHigh > 20) continue;
+
             for (let cupLen = cupMinLen; cupLen <= cupMaxLen; cupLen += cupStep) {
                 const iL = iR - cupLen;
-                if (iL < 4) continue;
+                if (iL < 2) continue;
 
                 // Ensure iL is a meaningful local swing high
-                const leftWindow = highs.slice(Math.max(0, iL - 5), Math.min(candles.length, iL + 6));
-                if (highs[iL] < Math.max(...leftWindow) * 0.985) continue;
+                const leftWindow = highs.slice(Math.max(0, iL - 4), Math.min(candles.length, iL + 5));
+                if (highs[iL] < Math.max(...leftWindow) * 0.97) continue;
 
                 const L = highs[iL];
                 const rimDiffPct = (Math.abs(L - R) / L) * 100;
-                if (rimDiffPct > cfg.hardRejectRimDiffMax + 2) continue;
+                if (rimDiffPct > cfg.hardRejectRimDiffMax + 4) continue;
 
-                // Find cup bottom B between iL+3 and iR-3
-                let iB = iL + 3;
+                // Find cup bottom B between iL+2 and iR-2
+                let iB = iL + 2;
                 let B = lows[iB];
-                for (let k = iL + 3; k <= iR - 3; k++) {
+                for (let k = iL + 2; k <= iR - 2; k++) {
                     if (lows[k] < B) {
                         B = lows[k];
                         iB = k;
@@ -1219,12 +1293,16 @@ export function detectCupAndHandle(rawCandles, benchmarkCandles = [], userOption
                 }
 
                 const cupDepthPct = ((L - B) / L) * 100;
-                if (cupDepthPct < cfg.relaxedCupDepthMin || cupDepthPct > cfg.relaxedCupDepthMax) continue;
+                if (cupDepthPct < cfg.relaxedCupDepthMin || cupDepthPct > cfg.relaxedCupDepthMax + 5) continue;
+
+                const bottomDistLowPct = lookbackLow > 0 ? ((B - lookbackLow) / lookbackLow) * 100 : 0;
+                if (locationMode === 'bottom' && bottomDistLowPct > 35 && rangePosPct > 55) continue;
 
                 // Quick shape check before scoring
                 const leftDur = iB - iL;
                 const rightDur = iR - iB;
-                if (leftDur < 5 || rightDur < 5) continue;
+                const minSide = isMonthly ? 3 : 5;
+                if (leftDur < minSide || rightDur < minSide) continue;
                 const durationBalance = Math.min(leftDur, rightDur) / Math.max(leftDur, rightDur);
 
                 // Quick handle check if handleLen > 0

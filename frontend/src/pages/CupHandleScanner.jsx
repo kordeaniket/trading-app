@@ -42,6 +42,7 @@ export default function CupHandleScanner() {
     const [activeTab, setActiveTab] = useState('active'); // 'active' | 'failed' | 'backtest'
     const [market, setMarket] = useState('NSE');
     const [timeframe, setTimeframe] = useState('8y');
+    const [locationMode, setLocationMode] = useState('bottom');
     const [capital, setCapital] = useState(100000);
     const [riskPct, setRiskPct] = useState(1.0);
     const [sortBy, setSortBy] = useState('score');
@@ -71,7 +72,7 @@ export default function CupHandleScanner() {
         setError(null);
         try {
             const res = await axios.get(`${API_BASE}/api/scan-cup-handle`, {
-                params: { market, timeframe, capital, riskPct, limit: market === 'US' ? 20 : 40 }
+                params: { market, timeframe, locationMode, capital, riskPct, limit: market === 'US' ? 20 : 100 }
             });
             if (res.data?.status === 'success') {
                 setData(res.data.data || []);
@@ -90,7 +91,7 @@ export default function CupHandleScanner() {
 
     useEffect(() => {
         fetchCupHandles();
-    }, [market, timeframe]);
+    }, [market, timeframe, locationMode]);
 
     const sortedActiveData = useMemo(() => {
         const list = [...data];
@@ -149,19 +150,20 @@ export default function CupHandleScanner() {
                                 Quantitative Cup & Handle
                             </h1>
                             {marketRegime && (
-                                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                                    marketRegime.regime === 'BULLISH'
+                                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${marketRegime.regime === 'BULLISH'
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                         : marketRegime.regime === 'BEARISH'
                                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                                             : 'bg-amber-50 text-amber-700 border-amber-200'
-                                }`}>
+                                    }`}>
                                     Market: {marketRegime.regime}
                                 </span>
                             )}
                         </div>
                         <p className="text-gray-500 text-[11px]">
-                            8-Year High Cup & Handle · Weekly Cup + Daily Handle Accumulation · OBV, CMF, RVOL & Breakout Confirmation
+                            {locationMode === 'bottom'
+                                ? 'Bottom-on-Support Cup & Handle · Weekly Cup + Daily Handle Accumulation · Excludes Resistance Tops'
+                                : '8-Year High Cup & Handle · Weekly Cup + Daily Handle Accumulation · OBV, CMF, RVOL & Breakout Confirmation'}
                         </p>
                     </div>
                 </div>
@@ -172,9 +174,8 @@ export default function CupHandleScanner() {
                             <button
                                 key={m}
                                 onClick={() => setMarket(m)}
-                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                                    market === m ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${market === m ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                                    }`}
                             >
                                 {m}
                             </button>
@@ -183,16 +184,31 @@ export default function CupHandleScanner() {
 
                     <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                         {[
-                            { id: '8y', label: '8Y High (1W+1D)' },
+                            { id: 'bottom', label: 'On Support (Bottom)' },
+                            { id: 'high', label: 'Near 8Y High' }
+                        ].map((loc) => (
+                            <button
+                                key={loc.id}
+                                onClick={() => setLocationMode(loc.id)}
+                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${locationMode === loc.id ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                                    }`}
+                            >
+                                {loc.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+                        {[
+                            { id: '8y', label: '8Y (1W+1D)' },
                             { id: '1mo', label: '1M (8–30+ Yr)' },
                             { id: '1wk', label: '1W (8–30+ Yr)' }
                         ].map((tf) => (
                             <button
                                 key={tf.id}
                                 onClick={() => setTimeframe(tf.id)}
-                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                                    timeframe === tf.id ? 'bg-white text-fuchsia-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${timeframe === tf.id ? 'bg-white text-fuchsia-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                                    }`}
                             >
                                 {tf.label}
                             </button>
@@ -215,25 +231,22 @@ export default function CupHandleScanner() {
                 <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                     <button
                         onClick={() => setActiveTab('active')}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
-                            activeTab === 'active' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                        }`}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${activeTab === 'active' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                            }`}
                     >
                         Active Setups ({data.length})
                     </button>
                     <button
                         onClick={() => setActiveTab('failed')}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
-                            activeTab === 'failed' ? 'bg-white text-rose-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                        }`}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${activeTab === 'failed' ? 'bg-white text-rose-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                            }`}
                     >
                         Failed / Rejected ({failedSetups.length})
                     </button>
                     <button
                         onClick={() => setActiveTab('backtest')}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
-                            activeTab === 'backtest' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                        }`}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${activeTab === 'backtest' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                            }`}
                     >
                         Backtest Lab
                     </button>
@@ -355,7 +368,11 @@ export default function CupHandleScanner() {
                                                     <td className="py-2 px-2.5 text-right">
                                                         <div className="font-bold text-gray-900">{currSymbol}{row.price ?? '--'}</div>
                                                         <div className="text-[10px] text-gray-500">
-                                                            {row.eightYearHigh ? `8Y: ${currSymbol}${row.eightYearHigh} (-${row.distFrom8YrHighPct ?? 0}%)` : `RSI ${row.indicators?.rsi14 ?? '--'}`}
+                                                            {row.locationMode === 'bottom' && row.supportLevel
+                                                                ? `Sup: ${currSymbol}${row.supportLevel} (${row.rangePositionPct ?? 0}% rng)`
+                                                                : row.eightYearHigh
+                                                                    ? `8Y: ${currSymbol}${row.eightYearHigh} (-${row.distFrom8YrHighPct ?? 0}%)`
+                                                                    : `RSI ${row.indicators?.rsi14 ?? '--'}`}
                                                         </div>
                                                     </td>
                                                     <td className="py-2 px-2.5 text-right">
@@ -386,10 +403,9 @@ export default function CupHandleScanner() {
                                                         </div>
                                                     </td>
                                                     <td className="py-2 px-2.5">
-                                                        <div className={`text-[10px] font-bold ${
-                                                            volTrend === 'BULLISH_ACCUMULATION' ? 'text-emerald-600' :
-                                                            volTrend === 'BEARISH_DISTRIBUTION' ? 'text-rose-600' : 'text-gray-600'
-                                                        }`}>
+                                                        <div className={`text-[10px] font-bold ${volTrend === 'BULLISH_ACCUMULATION' ? 'text-emerald-600' :
+                                                                volTrend === 'BEARISH_DISTRIBUTION' ? 'text-rose-600' : 'text-gray-600'
+                                                            }`}>
                                                             {volTrend.replace('_', ' ')}
                                                         </div>
                                                         <div className="text-[10px] text-gray-500">
