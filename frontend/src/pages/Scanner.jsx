@@ -10,6 +10,10 @@ export default function Scanner() {
     const [error, setError] = useState(null);
     const [timeframe, setTimeframe] = useState('1d');
     const [category, setCategory] = useState('ALL');
+    const [scannerMode, setScannerMode] = useState('DBDT_V4'); // 'DBDT_V4' | 'PAPA'
+    const [toleranceMode, setToleranceMode] = useState('COMBINED');
+    const [dbdtDirection, setDbdtDirection] = useState('ALL');
+    const [dbdtSignals, setDbdtSignals] = useState([]);
 
     const PAPA_CATEGORIES = [
         { id: 'ALL', name: 'All PAPA Patterns' },
@@ -34,13 +38,22 @@ export default function Scanner() {
         setLoading(true);
         setError(null);
         try {
-            const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/scan?timeframe=${timeframe}&category=${category}`);
-            if (response.data.status === 'success') {
-                setBreakouts(response.data.data);
+            if (scannerMode === 'DBDT_V4') {
+                const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/scan-dbdt-v4`, {
+                    params: { toleranceMode, direction: dbdtDirection, limit: 40 }
+                });
+                if (response.data.status === 'success') {
+                    setDbdtSignals(response.data.data || []);
+                }
+            } else {
+                const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/scan?timeframe=${timeframe}&category=${category}`);
+                if (response.data.status === 'success') {
+                    setBreakouts(response.data.data);
+                }
             }
         } catch (err) {
             console.error(err);
-            setError('Failed to fetch PAPA patterns. Ensure backend is running.');
+            setError('Failed to fetch PAPA / DB-DT V4 patterns. Ensure backend is running.');
         } finally {
             setLoading(false);
         }
@@ -48,7 +61,7 @@ export default function Scanner() {
 
     useEffect(() => {
         fetchBreakouts();
-    }, [timeframe, category]);
+    }, [timeframe, category, scannerMode, toleranceMode, dbdtDirection]);
 
     const getBadgeColor = (type) => {
         if (type.includes('BULL') || type.includes('BOTTOM') || type.includes('WHITE') || type.includes('BO') || type.includes('GAP_UP')) {
@@ -79,32 +92,76 @@ export default function Scanner() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
-                        <Clock className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
-                        <select
-                            value={timeframe}
-                            onChange={(e) => setTimeframe(e.target.value)}
-                            className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
+                    <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs">
+                        <button
+                            type="button"
+                            onClick={() => setScannerMode('DBDT_V4')}
+                            className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${scannerMode === 'DBDT_V4' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                                }`}
                         >
-                            <option value="1h">1H</option>
-                            <option value="1d">1D</option>
-                            <option value="1wk">1W</option>
-                            <option value="1mo">1M</option>
-                        </select>
+                            DB / DT V4 Early
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setScannerMode('PAPA')}
+                            className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${scannerMode === 'PAPA' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                        >
+                            All PAPA (15)
+                        </button>
                     </div>
 
-                    <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
-                        <Filter className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
-                        <select
-                            value={category}
-                            onChange={(e) => setCategory(e.target.value)}
-                            className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
-                        >
-                            {PAPA_CATEGORIES.map(cat => (
-                                <option key={cat.id} value={cat.id}>{cat.name}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {scannerMode === 'DBDT_V4' ? (
+                        <>
+                            <select
+                                value={dbdtDirection}
+                                onChange={(e) => setDbdtDirection(e.target.value)}
+                                className="bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-800 outline-none cursor-pointer"
+                            >
+                                <option value="ALL">DB + DT (All)</option>
+                                <option value="BULLISH">Double Bottom (DB)</option>
+                                <option value="BEARISH">Double Top (DT)</option>
+                            </select>
+                            <select
+                                value={toleranceMode}
+                                onChange={(e) => setToleranceMode(e.target.value)}
+                                className="bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-800 outline-none cursor-pointer"
+                            >
+                                <option value="COMBINED">Tol: Combined (Fixed+ATR)</option>
+                                <option value="FIXED">Tol: Fixed 1.5%</option>
+                                <option value="ATR">Tol: ATR Adaptive</option>
+                            </select>
+                        </>
+                    ) : (
+                        <>
+                            <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
+                                <Clock className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
+                                <select
+                                    value={timeframe}
+                                    onChange={(e) => setTimeframe(e.target.value)}
+                                    className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
+                                >
+                                    <option value="1h">1H</option>
+                                    <option value="1d">1D</option>
+                                    <option value="1wk">1W</option>
+                                    <option value="1mo">1M</option>
+                                </select>
+                            </div>
+
+                            <div className="flex items-center bg-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs">
+                                <Filter className="w-3.5 h-3.5 text-gray-500 mr-1.5" />
+                                <select
+                                    value={category}
+                                    onChange={(e) => setCategory(e.target.value)}
+                                    className="bg-transparent font-semibold text-gray-800 outline-none cursor-pointer"
+                                >
+                                    {PAPA_CATEGORIES.map(cat => (
+                                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </>
+                    )}
 
                     <button
                         onClick={fetchBreakouts}
@@ -130,66 +187,148 @@ export default function Scanner() {
                     <p className="text-sm font-bold text-gray-900">Detecting Geometry...</p>
                     <p className="text-xs text-gray-500 mt-0.5">Analyzing {timeframe.toUpperCase()} trends across NIFTY50</p>
                 </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {breakouts.length > 0 ? (
-                        breakouts.map((stock, idx) => (
-                            <div key={idx} className="terminal-card p-3.5 flex flex-col gap-3">
-                                <div className="flex justify-between items-start">
-                                    <div className="min-w-0 pr-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
-                                            className="text-base font-bold text-gray-900 hover:text-indigo-600 tracking-tight truncate uppercase flex items-center gap-1 transition-colors"
-                                            title="Open Interactive Chart"
-                                        >
-                                            {stock.symbol}
-                                            <LineChart className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                        </button>
-                                        <span className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded border inline-block ${getBadgeColor(stock.type)}`}>
-                                            {getTypeName(stock.type)}
-                                        </span>
-                                    </div>
-                                    <div className="text-right shrink-0 tabular-nums">
-                                        <p className="text-base font-bold text-gray-900">₹{stock.close}</p>
-                                        <p className="text-[10px] font-medium text-indigo-600">{stock.date}</p>
-                                    </div>
-                                </div>
-
-                                <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
-                                    <p className="text-[10px] font-semibold text-gray-400 uppercase mb-1 flex items-center gap-1">
-                                        <Shield className="w-3 h-3 text-indigo-500" /> AI Insight
-                                    </p>
-                                    <p className="text-xs text-gray-700 leading-snug">"{stock.message}"</p>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2 tabular-nums">
-                                    <div className="bg-rose-50/70 px-2.5 py-1.5 rounded-md border border-rose-100 flex justify-between items-center">
-                                        <span className="text-[10px] font-medium text-rose-600 uppercase">SL</span>
-                                        <span className="text-xs font-bold text-rose-800">₹{parseFloat(stock.stop_loss).toFixed(1)}</span>
-                                    </div>
-                                    <div className="bg-emerald-50/70 px-2.5 py-1.5 rounded-md border border-emerald-100 flex justify-between items-center">
-                                        <span className="text-[10px] font-medium text-emerald-600 uppercase">Target</span>
-                                        <span className="text-xs font-bold text-emerald-800">₹{parseFloat(stock.target).toFixed(1)}</span>
-                                    </div>
-                                </div>
-
-                                <div className="flex justify-between items-center text-[11px] font-medium text-gray-500 pt-2 border-t border-gray-100 tabular-nums mt-auto">
-                                    <span className="flex items-center gap-1">
-                                        <BarChart2 className="w-3.5 h-3.5 text-indigo-500" />
-                                        Vol: <strong className="text-gray-800">{(stock.volume / stock.avg_volume).toFixed(1)}x</strong>
-                                    </span>
-                                    <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100 font-semibold">
-                                        Res: ₹{stock.resistance}
-                                    </span>
-                                </div>
-                            </div>
-                        ))
+            ) : scannerMode === 'DBDT_V4' ? (
+                <div className="terminal-card overflow-hidden">
+                    {dbdtSignals.length === 0 ? (
+                        <div className="py-14 text-center text-xs text-gray-500">
+                            No Double Bottom / Double Top V4 setups matched on Daily + MTF.
+                        </div>
                     ) : (
-                        <div className="col-span-full bg-white py-16 rounded-xl border border-dashed border-gray-300 text-center flex flex-col items-center">
-                            <Filter className="w-8 h-8 text-gray-300 mb-2" />
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                                        <th className="py-2 px-2.5">Symbol</th>
+                                        <th className="py-2 px-2.5">Pattern / Signal</th>
+                                        <th className="py-2 px-2.5 text-right">Score</th>
+                                        <th className="py-2 px-2.5 text-right">Price</th>
+                                        <th className="py-2 px-2.5 text-right">P1 / P2 / Neckline</th>
+                                        <th className="py-2 px-2.5">RSI Div / Sweep</th>
+                                        <th className="py-2 px-2.5">Vol / 1H / 15M</th>
+                                        <th className="py-2 px-2.5 text-right">SL / Target</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 tabular-nums">
+                                    {dbdtSignals.map((s, idx) => (
+                                        <tr key={`${s.symbol}:${s.pattern}:${idx}`} className="hover:bg-gray-50/80">
+                                            <td className="py-2 px-2.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openChart(s.rawSymbol || s.symbol, s.market || 'NSE', '1d')}
+                                                    className="font-bold text-gray-900 hover:text-indigo-600 flex items-center gap-1"
+                                                >
+                                                    {s.symbol}
+                                                    <LineChart className="w-3.5 h-3.5 text-indigo-500" />
+                                                </button>
+                                                <p className="text-[10px] text-gray-400">{s.date}</p>
+                                            </td>
+                                            <td className="py-2 px-2.5">
+                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${s.direction === 'BULLISH'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                    }`}>
+                                                    {s.primaryTag}
+                                                </span>
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {s.signalTags?.slice(0, 4).map((t) => (
+                                                        <span key={t} className="text-[9px] px-1 rounded bg-gray-100 text-gray-600">{t}</span>
+                                                    ))}
+                                                </div>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-right">
+                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${s.score >= 75 ? 'bg-emerald-600 text-white' :
+                                                        s.score >= 60 ? 'bg-indigo-600 text-white' :
+                                                            'bg-amber-500 text-white'
+                                                    }`}>
+                                                    {s.score}/100
+                                                </span>
+                                                <div className="text-[9px] text-gray-500 mt-0.5">{s.category}</div>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-right font-bold">₹{s.price}</td>
+                                            <td className="py-2 px-2.5 text-right text-[10px]">
+                                                <div>P1: {s.firstPivot} · P2: {s.secondPivot}</div>
+                                                <div className="text-indigo-600 font-semibold">Neck: {s.neckline} ({s.priceDiffPct}%)</div>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-[10px]">
+                                                <div className="font-semibold">{s.rsiDivergence}</div>
+                                                <div className={s.liquiditySweep ? 'text-amber-600 font-bold' : 'text-gray-400'}>
+                                                    {s.liquiditySweep ? 'Liquidity Sweep' : 'No Sweep'}
+                                                </div>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-[10px]">
+                                                <div>RVOL {s.rvol}x {s.volDryUp ? '(Dry)' : s.volExpansion ? '(Exp)' : ''}</div>
+                                                <div className="text-gray-500">
+                                                    1H: {s.h1Confirmed ? '✓' : '·'} · 15M: {s.m15Confirmed ? '✓' : '·'}
+                                                </div>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-right text-[10px]">
+                                                <div className="text-rose-600 font-semibold">SL: ₹{s.stopLoss}</div>
+                                                <div className="text-emerald-600 font-semibold">Tgt: ₹{s.target}</div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <div className="terminal-card overflow-hidden">
+                    {breakouts.length === 0 ? (
+                        <div className="py-14 text-center flex flex-col items-center">
+                            <Filter className="w-7 h-7 text-gray-300 mb-2" />
                             <h3 className="text-sm font-bold text-gray-900">No Active {category === 'ALL' ? 'Patterns' : getTypeName(category)}</h3>
                             <p className="text-xs text-gray-500 mt-0.5">No geometric patterns found on {timeframe.toUpperCase()} timeframe.</p>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                                        <th className="py-2 px-2.5">Symbol</th>
+                                        <th className="py-2 px-2.5">Pattern</th>
+                                        <th className="py-2 px-2.5 text-right">Price</th>
+                                        <th className="py-2 px-2.5 text-right">Vol</th>
+                                        <th className="py-2 px-2.5 text-right">Res</th>
+                                        <th className="py-2 px-2.5 text-right">SL</th>
+                                        <th className="py-2 px-2.5 text-right">Target</th>
+                                        <th className="py-2 px-2.5">AI Insight</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 tabular-nums">
+                                    {breakouts.map((stock, idx) => (
+                                        <tr key={`${stock.symbol}:${stock.type}:${idx}`} className="hover:bg-gray-50/80 transition-colors">
+                                            <td className="py-2 px-2.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openChart(stock.symbol, 'NSE', timeframe)}
+                                                    className="font-bold text-gray-900 hover:text-indigo-600 uppercase flex items-center gap-1"
+                                                    title="Open Interactive Chart"
+                                                >
+                                                    {stock.symbol}
+                                                    <LineChart className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                                </button>
+                                                <p className="text-[10px] text-gray-400">{stock.date}</p>
+                                            </td>
+                                            <td className="py-2 px-2.5">
+                                                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border inline-block ${getBadgeColor(stock.type)}`}>
+                                                    {getTypeName(stock.type)}
+                                                </span>
+                                            </td>
+                                            <td className="py-2 px-2.5 text-right font-bold text-gray-900">₹{stock.close}</td>
+                                            <td className="py-2 px-2.5 text-right font-semibold text-gray-800">
+                                                {stock.avg_volume ? `${(stock.volume / stock.avg_volume).toFixed(1)}x` : '--'}
+                                            </td>
+                                            <td className="py-2 px-2.5 text-right text-indigo-700 font-semibold">₹{stock.resistance}</td>
+                                            <td className="py-2 px-2.5 text-right text-rose-600 font-semibold">₹{parseFloat(stock.stop_loss).toFixed(1)}</td>
+                                            <td className="py-2 px-2.5 text-right text-emerald-600 font-semibold">₹{parseFloat(stock.target).toFixed(1)}</td>
+                                            <td className="py-2 px-2.5 text-[11px] text-gray-600 max-w-[320px] truncate" title={stock.message}>
+                                                {stock.message}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     )}
                 </div>

@@ -12,6 +12,7 @@ import { NEXT_DAY_CONFIG, NIFTY50_SET, SYMBOL_SECTOR_MAP } from './nextDayConfig
 import { validateDailyBars } from './nextDaySchemas.js';
 import { evaluateNextDayCandidate, evaluateNextDayConfirmation } from './nextDayEngine.js';
 import { runDateWiseNextDayBacktest } from './nextDayBacktester.js';
+import { evaluateDoublePatternV4 } from './doublePatternV4Engine.js';
 
 const app = express();
 app.use(cors());
@@ -2746,6 +2747,79 @@ app.get('/api/scan-sector-stocks', async (req, res) => {
     } catch (e) {
         console.error('Sector Scanner Error:', e);
         res.status(500).json({ status: 'error', message: e.message });
+    }
+});
+
+app.get('/api/scan-dbdt-v4', async (req, res) => {
+    try {
+        const limit = Math.min(80, parseInt(req.query.limit) || 40);
+        const toleranceMode = ['FIXED', 'ATR', 'COMBINED'].includes(String(req.query.toleranceMode).toUpperCase())
+            ? String(req.query.toleranceMode).toUpperCase()
+            : 'COMBINED';
+        const direction = String(req.query.direction || 'ALL').toUpperCase();
+        const includeMTF = req.query.mtf !== 'false';
+
+        const majorIndices = [
+            { symbol: '^NSEI', display: 'NIFTY 50', market: 'US' },
+            { symbol: '^NSEBANK', display: 'BANKNIFTY', market: 'US' },
+            { symbol: '^CNXFIN', display: 'FINNIFTY', market: 'US' },
+            { symbol: '^NSEMDCP50', display: 'MIDCAP NIFTY', market: 'US' }
+        ];
+        const equityList = Array.from(new Set(NIFTY_STOCKS.map(s => s.replace(/\.NS$/i, '').toUpperCase()))).slice(0, limit);
+        const targets = [
+            ...majorIndices,
+            ...equityList.map(sym => ({ symbol: sym, display: sym, market: 'NSE' }))
+        ];
+
+        const signals = [];
+        const batchSize = 8;
+
+        for (let i = 0; i < targets.length; i += batchSize) {
+            const batch = targets.slice(i, i + batchSize);
+            await Promise.all(batch.map(async (item) => {
+                try {
+                    const dailyChart = await getMarketChartData(item.symbol, item.market, '1d', { rangeOverride: '1y' });
+                    if (!dailyChart || dailyChart.status !== 'success' || !dailyChart.candles?.length) return;
+
+                    let h1Candles = [];
+                    let m15Candles = [];
+                    if (includeMTF) {
+                        const [h1Res, m15Res] = await Promise.all([
+                            getMarketChartData(item.symbol, item.market, '1h'),
+                            getMarketChartData(item.symbol, item.market, '15m')
+                        ]);
+                        h1Candles = h1Res?.candles || [];
+                        m15Candles = m15Res?.candles || [];
+                    }
+
+                    const evalRes = evaluateDoublePatternV4(dailyChart.candles, h1Candles, m15Candles, { toleranceMode });
+                    for (const sig of evalRes.signals) {
+                        if (direction !== 'ALL' && sig.direction !== direction) continue;
+                        signals.push({
+                            ...sig,
+                            symbol: item.display,
+                            rawSymbol: item.symbol,
+                            market: item.market
+                        });
+                    }
+                } catch {
+                    // Skip individual ticker error
+                }
+            }));
+        }
+
+        signals.sort((a, b) => b.score - a.score);
+        res.json({
+            status: 'success',
+            version: 'V4',
+            toleranceMode,
+            scanned: targets.length,
+            count: signals.length,
+            data: signals
+        });
+    } catch (err) {
+        console.error('DB/DT V4 Scan Error:', err);
+        res.status(500).json({ status: 'error', message: err.message });
     }
 });
 

@@ -1,0 +1,297 @@
+//@version=6
+indicator("NSE Double Bottom & Double Top Early Reversal Scanner V4", overlay=true, max_labels_count=500, max_lines_count=200)
+
+// ==================================================
+// 1. INPUTS (ALL PARAMETERS CONFIGURABLE)
+// ==================================================
+grpPat = "Daily Pattern Geometry"
+leftBars      = input.int(5, "Daily Pivot Left", minval=2, group=grpPat)
+rightBars     = input.int(5, "Daily Pivot Right", minval=2, group=grpPat)
+tolMode       = input.string("Combined", "Tolerance Mode", options=["Fixed", "ATR", "Combined"], group=grpPat)
+tolerancePct  = input.float(1.5, "Fixed Price Tolerance %", step=0.1, minval=0.1, group=grpPat)
+atrLen        = input.int(14, "ATR Period", minval=5, group=grpPat)
+atrMult       = input.float(0.75, "ATR Tolerance Multiplier", step=0.05, minval=0.1, group=grpPat)
+minMovePct    = input.float(3.0, "Min Intermediate Rally/Decline %", step=0.5, group=grpPat)
+minGap        = input.int(10, "Min Pattern Days", minval=3, group=grpPat)
+maxGap        = input.int(90, "Max Pattern Days", minval=15, group=grpPat)
+
+grpRsi = "RSI Divergence & Volume"
+rsiLen        = input.int(14, "RSI Period", minval=5, group=grpRsi)
+minRsiDiff    = input.float(3.0, "Min RSI Divergence Points", step=0.5, group=grpRsi)
+useHiddenDiv  = input.bool(true, "Enable Hidden Divergence", group=grpRsi)
+volLen        = input.int(20, "Volume SMA Length", minval=5, group=grpRsi)
+dryFactor     = input.float(0.8, "Volume Dry-up Threshold (RVOL)", step=0.05, group=grpRsi)
+highFactor    = input.float(1.2, "Volume Expansion Threshold (RVOL)", step=0.05, group=grpRsi)
+
+grpMtf = "Multi-Timeframe Confirmation"
+htfPivot      = input.int(3, "1H Pivot Strength", minval=2, group=grpMtf)
+ltfPivot      = input.int(3, "15M Pivot Strength", minval=2, group=grpMtf)
+expiry15mBars = input.int(26, "MTF Confirmation Expiry (15m bars)", minval=5, group=grpMtf)
+
+grpScore = "Scoring Weights (Total = 100)"
+wStruct       = input.int(20, "Pattern Structure Weight", group=grpScore)
+wRsi          = input.int(15, "RSI Divergence Weight", group=grpScore)
+wDry          = input.int(10, "Volume Dry-up Weight", group=grpScore)
+wExp          = input.int(10, "Relative Volume / Expansion Weight", group=grpScore)
+wSweep        = input.int(10, "Liquidity Sweep Weight", group=grpScore)
+wH1           = input.int(15, "1H CHOCH/BOS Weight", group=grpScore)
+wM15          = input.int(10, "15M CHOCH/BOS Weight", group=grpScore)
+wBreak        = input.int(10, "Neckline Breakout Weight", group=grpScore)
+
+grpVis = "Chart Visuals"
+showLevels    = input.bool(true, "Show Pivot & Neckline Levels", group=grpVis)
+showEarlyLbl  = input.bool(true, "Show Early & RSI Labels", group=grpVis)
+showMtfLbl    = input.bool(true, "Show 1H/15M & Breakout/Retest Labels", group=grpVis)
+showSweepLbl  = input.bool(true, "Show Liquidity Sweep Markers", group=grpVis)
+showScoreDash = input.bool(true, "Show Live Score Table", group=grpVis)
+
+// ==================================================
+// 2. DAILY ENGINE (NON-REPAINTING)
+// ==================================================
+f_calcTolPct(refPrice, atrVal) =>
+    atrPct = refPrice > 0 ? (atrVal * atrMult / refPrice) * 100.0 : tolerancePct
+    tolMode == "Fixed" ? tolerancePct : tolMode == "ATR" ? atrPct : math.max(tolerancePct, atrPct)
+
+f_daily() =>
+    r     = ta.rsi(close, rsiLen)
+    atrV  = ta.atr(atrLen)
+    vAvg  = ta.sma(volume, volLen)
+    rvol  = not na(vAvg) and vAvg > 0 ? volume / vAvg : 1.0
+
+    pLow  = ta.pivotlow(low, leftBars, rightBars)
+    pHigh = ta.pivothigh(high, leftBars, rightBars)
+
+    var float dbP1      = na
+    var float dbP1Rsi   = na
+    var float dbNeck    = na
+    var int   dbP1Bar   = na
+    var bool  dbUsed    = false
+    var bool  dbBroken  = false
+
+    var float dtP1      = na
+    var float dtP1Rsi   = na
+    var float dtNeck    = na
+    var int   dtP1Bar   = na
+    var bool  dtUsed    = false
+    var bool  dtBroken  = false
+
+    if not na(pLow)
+        if na(dbP1) or (bar_index - dbP1Bar > maxGap) or dbUsed
+            dbP1     := pLow
+            dbP1Rsi  := r[rightBars]
+            dbP1Bar  := bar_index - rightBars
+            dbNeck   := ta.highest(high, rightBars + 1)
+            dbUsed   := false
+            dbBroken := false
+    else if not na(dbP1) and not dbBroken
+        dbNeck := math.max(dbNeck, high)
+
+    if not na(pHigh)
+        if na(dtP1) or (bar_index - dtP1Bar > maxGap) or dtUsed
+            dtP1     := pHigh
+            dtP1Rsi  := r[rightBars]
+            dtP1Bar  := bar_index - rightBars
+            dtNeck   := ta.lowest(low, rightBars + 1)
+            dtUsed   := false
+            dtBroken := false
+    else if not na(dtP1) and not dtBroken
+        dtNeck := math.min(dtNeck, low)
+
+    // Double Bottom checks
+    dbGap  = not na(dbP1Bar) ? bar_index - dbP1Bar : 0
+    dbTol  = not na(dbP1) ? f_calcTolPct(dbP1, atrV) : tolerancePct
+    dbMove = not na(dbP1) and not na(dbNeck) and dbNeck >= dbP1 * (1 + minMovePct / 100.0)
+    dbNear = not na(dbP1) and math.abs(low - dbP1) / dbP1 * 100.0 <= dbTol
+
+    dbRegDiv = not na(dbP1Rsi) and not na(r) and low < dbP1 and r >= dbP1Rsi + minRsiDiff
+    dbHidDiv = useHiddenDiv and not na(dbP1Rsi) and not na(r) and low > dbP1 and r <= dbP1Rsi - minRsiDiff
+    dbRsiOk  = dbRegDiv or dbHidDiv
+
+    rng = math.max(1e-6, high - low)
+    lowerWick = (math.min(open, close) - low) / rng
+    upperWick = (high - math.max(open, close)) / rng
+
+    dbSweep = not na(dbP1) and low < dbP1 and close > dbP1 and lowerWick >= 0.35
+    dbDry   = rvol < dryFactor
+    dbVolEx = rvol >= highFactor and close > open
+
+    dbEarly = barstate.isconfirmed and dbGap >= minGap and dbGap <= maxGap and dbMove and dbNear and not dbUsed
+    dbBreak = barstate.isconfirmed and not na(dbNeck) and ta.crossover(close, dbNeck) and not dbBroken
+    dbRetest = barstate.isconfirmed and dbBroken and low <= dbNeck * 1.008 and close > dbNeck and close > open
+
+    // Double Top checks
+    dtGap  = not na(dtP1Bar) ? bar_index - dtP1Bar : 0
+    dtTol  = not na(dtP1) ? f_calcTolPct(dtP1, atrV) : tolerancePct
+    dtMove = not na(dtP1) and not na(dtNeck) and dtNeck <= dtP1 * (1 - minMovePct / 100.0)
+    dtNear = not na(dtP1) and math.abs(high - dtP1) / dtP1 * 100.0 <= dtTol
+
+    dtRegDiv = not na(dtP1Rsi) and not na(r) and high > dtP1 and r <= dtP1Rsi - minRsiDiff
+    dtHidDiv = useHiddenDiv and not na(dtP1Rsi) and not na(r) and high < dtP1 and r >= dtP1Rsi + minRsiDiff
+    dtRsiOk  = dtRegDiv or dtHidDiv
+
+    dtSweep = not na(dtP1) and high > dtP1 and close < dtP1 and upperWick >= 0.35
+    dtDry   = rvol < dryFactor
+    dtVolEx = rvol >= highFactor and close < open
+
+    dtEarly = barstate.isconfirmed and dtGap >= minGap and dtGap <= maxGap and dtMove and dtNear and not dtUsed
+    dtBreak = barstate.isconfirmed and not na(dtNeck) and ta.crossunder(close, dtNeck) and not dtBroken
+    dtRetest = barstate.isconfirmed and dtBroken and high >= dtNeck * 0.992 and close < dtNeck and close < open
+
+    if dbEarly
+        dbUsed := true
+    if dbBreak
+        dbBroken := true
+    if dtEarly
+        dtUsed := true
+    if dtBreak
+        dtBroken := true
+
+    [dbEarly, dbRsiOk, dbDry, dbVolEx, dbSweep, dbBreak, dbRetest, dbP1, dbNeck,
+     dtEarly, dtRsiOk, dtDry, dtVolEx, dtSweep, dtBreak, dtRetest, dtP1, dtNeck, rvol]
+
+[dbEarly, dbRsiOk, dbDry, dbVolEx, dbSweep, dbBreak, dbRetest, dbP1, dbNeck,
+ dtEarly, dtRsiOk, dtDry, dtVolEx, dtSweep, dtBreak, dtRetest, dtP1, dtNeck, dRvol] =
+ request.security(syminfo.tickerid, "D", f_daily(), lookahead=barmerge.lookahead_off)
+
+// ==================================================
+// 3. 1H & 15M MARKET STRUCTURE (NON-REPAINTING)
+// ==================================================
+f_h1Structure() =>
+    ph = ta.pivothigh(high, htfPivot, htfPivot)
+    pl = ta.pivotlow(low, htfPivot, htfPivot)
+    var float lastH = na
+    var float lastL = na
+    if not na(ph)
+        lastH := ph
+    if not na(pl)
+        lastL := pl
+    [ta.crossover(close, lastH), ta.crossunder(close, lastL)]
+
+[h1Bull, h1Bear] = request.security(syminfo.tickerid, "60", f_h1Structure(), lookahead=barmerge.lookahead_off)
+
+p15H = ta.pivothigh(high, ltfPivot, ltfPivot)
+p15L = ta.pivotlow(low, ltfPivot, ltfPivot)
+var float last15H = na
+var float last15L = na
+if not na(p15H)
+    last15H := p15H
+if not na(p15L)
+    last15L := p15L
+
+bull15 = barstate.isconfirmed and ta.crossover(close, last15H)
+bear15 = barstate.isconfirmed and ta.crossunder(close, last15L)
+
+// ==================================================
+// 4. LATCHED MTF STATE + EXPIRY + 100-PT SCORING
+// ==================================================
+is15m = timeframe.isminutes and timeframe.multiplier == 15
+
+var bool dbWatch = false
+var int  dbWatchBar = na
+var bool dbH1Seen = false
+var bool db15Seen = false
+var bool dbMtfSent = false
+
+var bool dtWatch = false
+var int  dtWatchBar = na
+var bool dtH1Seen = false
+var bool dt15Seen = false
+var bool dtMtfSent = false
+
+if dbEarly
+    dbWatch    := true
+    dbWatchBar := bar_index
+    dbH1Seen   := false
+    db15Seen   := false
+    dbMtfSent  := false
+
+if dtEarly
+    dtWatch    := true
+    dtWatchBar := bar_index
+    dtH1Seen   := false
+    dt15Seen   := false
+    dtMtfSent  := false
+
+// Expiry reset after expiry15mBars
+if dbWatch and not na(dbWatchBar) and (bar_index - dbWatchBar > expiry15mBars)
+    dbWatch := false
+if dtWatch and not na(dtWatchBar) and (bar_index - dtWatchBar > expiry15mBars)
+    dtWatch := false
+
+if dbWatch and h1Bull
+    dbH1Seen := true
+if dbWatch and bull15
+    db15Seen := true
+if dtWatch and h1Bear
+    dtH1Seen := true
+if dtWatch and bear15
+    dt15Seen := true
+
+dbRsiSig = dbEarly and dbRsiOk
+dtRsiSig = dtEarly and dtRsiOk
+dbVolSig = dbEarly and (dbDry or dbVolEx)
+dtVolSig = dtEarly and (dtDry or dtVolEx)
+dbH1Sig  = dbWatch and h1Bull
+dtH1Sig  = dtWatch and h1Bear
+dbMTF    = (is15m or timeframe.isintraday) and dbWatch and dbH1Seen and db15Seen and not dbMtfSent
+dtMTF    = (is15m or timeframe.isintraday) and dtWatch and dtH1Seen and dt15Seen and not dtMtfSent
+
+if dbMTF
+    dbMtfSent := true
+if dtMTF
+    dtMtfSent := true
+
+dbScore = (dbEarly ? wStruct : 0) + (dbRsiOk ? wRsi : 0) + (dbDry ? wDry : 0) + (dbVolEx ? wExp : 0) + (dbSweep ? wSweep : 0) + (dbH1Seen ? wH1 : 0) + (db15Seen ? wM15 : 0) + (dbBreak ? wBreak : 0)
+dtScore = (dtEarly ? wStruct : 0) + (dtRsiOk ? wRsi : 0) + (dtDry ? wDry : 0) + (dtVolEx ? wExp : 0) + (dtSweep ? wSweep : 0) + (dtH1Seen ? wH1 : 0) + (dt15Seen ? wM15 : 0) + (dtBreak ? wBreak : 0)
+
+// ==================================================
+// 5. VISUALIZATION
+// ==================================================
+plot(showLevels ? dbP1 : na, "DB First Bottom", color=color.new(color.green, 20), linewidth=2, style=plot.style_linebr)
+plot(showLevels ? dbNeck : na, "DB Neckline", color=color.new(color.teal, 30), linewidth=1, style=plot.style_linebr)
+plot(showLevels ? dtP1 : na, "DT First Top", color=color.new(color.red, 20), linewidth=2, style=plot.style_linebr)
+plot(showLevels ? dtNeck : na, "DT Neckline", color=color.new(color.orange, 30), linewidth=1, style=plot.style_linebr)
+
+plotshape(showEarlyLbl and dbEarly, "DB EARLY", shape.labelup, location.belowbar, color.green, text="DB EARLY", textcolor=color.white, size=size.tiny)
+plotshape(showEarlyLbl and dtEarly, "DT EARLY", shape.labeldown, location.abovebar, color.red, text="DT EARLY", textcolor=color.white, size=size.tiny)
+plotshape(showEarlyLbl and dbRsiSig, "DB RSI", shape.triangleup, location.belowbar, color.lime, size=size.tiny)
+plotshape(showEarlyLbl and dtRsiSig, "DT RSI", shape.triangledown, location.abovebar, color.orange, size=size.tiny)
+plotshape(showSweepLbl and dbSweep, "DB SWEEP", shape.diamond, location.belowbar, color.aqua, size=size.tiny)
+plotshape(showSweepLbl and dtSweep, "DT SWEEP", shape.diamond, location.abovebar, color.fuchsia, size=size.tiny)
+plotshape(showMtfLbl and dbMTF, "DB MTF CONFIRM", shape.labelup, location.belowbar, color.teal, text="DB MTF", textcolor=color.white, size=size.small)
+plotshape(showMtfLbl and dtMTF, "DT MTF CONFIRM", shape.labeldown, location.abovebar, color.maroon, text="DT MTF", textcolor=color.white, size=size.small)
+plotshape(showMtfLbl and dbBreak, "DB BREAKOUT", shape.labelup, location.belowbar, color.emerald, text="DB BO", textcolor=color.white, size=size.small)
+plotshape(showMtfLbl and dtBreak, "DT BREAKDOWN", shape.labeldown, location.abovebar, color.crimson, text="DT BD", textcolor=color.white, size=size.small)
+plotshape(showMtfLbl and dbRetest, "DB RETEST", shape.circle, location.belowbar, color.green, size=size.small)
+plotshape(showMtfLbl and dtRetest, "DT RETEST", shape.circle, location.abovebar, color.red, size=size.small)
+
+var table dash = table.new(position.top_right, 2, 5, border_width=1, bgcolor=color.new(color.black, 80))
+if showScoreDash and barstate.islast
+    table.cell(dash, 0, 0, "DB/DT V4", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 0, syminfo.ticker, text_color=color.yellow, text_size=size.small)
+    table.cell(dash, 0, 1, "DB Score", text_color=color.silver, text_size=size.small)
+    table.cell(dash, 1, 1, str.tostring(dbScore) + "/100", text_color=color.lime, text_size=size.small)
+    table.cell(dash, 0, 2, "DT Score", text_color=color.silver, text_size=size.small)
+    table.cell(dash, 1, 2, str.tostring(dtScore) + "/100", text_color=color.red, text_size=size.small)
+    table.cell(dash, 0, 3, "Daily RVOL", text_color=color.silver, text_size=size.small)
+    table.cell(dash, 1, 3, str.tostring(dRvol, "#.##") + "x", text_color=color.aqua, text_size=size.small)
+    table.cell(dash, 0, 4, "MTF 1H/15M", text_color=color.silver, text_size=size.small)
+    table.cell(dash, 1, 4, (dbH1Seen or dtH1Seen ? "1H✓ " : "1H· ") + (db15Seen or dt15Seen ? "15M✓" : "15M·"), text_color=color.white, text_size=size.small)
+
+// ==================================================
+// 6. ALERTS (ALL 14 SIGNAL CATEGORIES)
+// ==================================================
+alertcondition(dbEarly,  "1. DB EARLY",       "DB EARLY | {{ticker}} | {{interval}} | P1={{plot_0}}")
+alertcondition(dtEarly,  "2. DT EARLY",       "DT EARLY | {{ticker}} | {{interval}} | P1={{plot_2}}")
+alertcondition(dbRsiSig, "3. DB RSI",         "DB RSI Divergence | {{ticker}} | {{interval}}")
+alertcondition(dtRsiSig, "4. DT RSI",         "DT RSI Divergence | {{ticker}} | {{interval}}")
+alertcondition(dbVolSig, "5. DB VOLUME",      "DB Volume Confirmation | {{ticker}} | {{interval}}")
+alertcondition(dtVolSig, "6. DT VOLUME",      "DT Volume Confirmation | {{ticker}} | {{interval}}")
+alertcondition(dbH1Sig,  "7. DB 1H CONFIRM",  "DB 1H Structure Break | {{ticker}} | {{interval}}")
+alertcondition(dtH1Sig,  "8. DT 1H CONFIRM",  "DT 1H Structure Break | {{ticker}} | {{interval}}")
+alertcondition(dbMTF,    "9. DB MTF CONFIRM", "DB MTF Confirmed (1D+1H+15M) | {{ticker}} | {{interval}}")
+alertcondition(dtMTF,    "10. DT MTF CONFIRM","DT MTF Confirmed (1D+1H+15M) | {{ticker}} | {{interval}}")
+alertcondition(dbBreak,  "11. DB BREAKOUT",   "DB Neckline Breakout | {{ticker}} | {{interval}}")
+alertcondition(dtBreak,  "12. DT BREAKDOWN",  "DT Neckline Breakdown | {{ticker}} | {{interval}}")
+alertcondition(dbRetest, "13. DB RETEST",     "DB Neckline Retest | {{ticker}} | {{interval}}")
+alertcondition(dtRetest, "14. DT RETEST",     "DT Neckline Retest | {{ticker}} | {{interval}}")
